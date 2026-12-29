@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import uuid
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -28,13 +29,43 @@ def verify_webhook_signature(secret: str, body: bytes, signature: str | None) ->
 
 
 def amount_to_cents(payload: dict) -> int:
-    """Extrait un montant en centimes depuis un payload HelloAsso (`amount.amount`)."""
+    """Extrait un montant en centimes depuis un payload HelloAsso.
+
+    Enveloppe officielle v5 : `data.amount` entier déjà en centimes ;
+    format plat historique : `amount.amount` décimal en euros.
+    """
     raw = payload.get("amount")
     if isinstance(raw, dict):
         raw = raw.get("amount")
     if raw is None:
         return 0
+    if isinstance(raw, int):
+        return raw
     return int((Decimal(str(raw)) * 100).to_integral_value())
+
+
+def normalize_notification(payload: dict) -> tuple[dict, dict]:
+    """Sépare l'enveloppe HelloAsso v5 (`eventType` + `data` + `metadata`).
+
+    Accepte aussi le format plat (données à la racine) pour rester compatible.
+    """
+    data = payload.get("data") or payload
+    metadata = payload.get("metadata") or {}
+    return data, metadata
+
+
+def extract_checkout_id(data: dict, metadata: dict) -> str:
+    """`checkoutIntentId` : racine de `data`, sous `data.order`, ou métadonnées."""
+    order = data.get("order")
+    candidates = (
+        data.get("checkoutIntentId"),
+        order.get("checkoutIntentId") if isinstance(order, dict) else None,
+        metadata.get("checkoutIntentId"),
+    )
+    for candidate in candidates:
+        if candidate:
+            return str(candidate)
+    return ""
 
 
 async def find_payment_by_checkout(session: AsyncSession, checkout_id: str) -> Payment | None:
@@ -84,10 +115,11 @@ async def process_payment_notification(session: AsyncSession, payload: dict) -> 
     Retourne un code de traitement pour le journal (`processed`, `duplicate`,
     `unknown_checkout`, `ignored`).
     """
-    payment_id = str(payload.get("id", ""))
-    checkout_id = str(payload.get("checkoutIntentId", ""))
-    state = str(payload.get("state", ""))
-    if not payment_id or not checkout_id:
+    data, metadata = normalize_notification(payload)
+    payment_id = str(data.get("id", ""))
+    checkout_id = extract_checkout_id(data, metadata)
+    state = str(data.get("state", ""))
+    if not payment_id or not (checkout_id or metadata.get("registration_id")):
         return "ignored"
 
     # Idempotence : un paiement déjà connu n'est jamais recompté.
@@ -97,28 +129,45 @@ async def process_payment_notification(session: AsyncSession, payload: dict) -> 
     if existing is not None:
         return "duplicate"
 
-    payment = await find_payment_by_checkout(session, checkout_id)
-    if payment is None:
-        return "unknown_checkout"
-
-    registration = await session.get(Registration, payment.registration_id)
+    payment = await find_payment_by_checkout(session, checkout_id) if checkout_id else None
+    registration = None
+    if payment is not None:
+        registration = await session.get(Registration, payment.registration_id)
+    if registration is None:
+        # Secours : l'identifiant d'inscription porté par les métadonnées de l'app.
+        raw_reg_id = metadata.get("registration_id")
+        if raw_reg_id:
+            try:
+                registration = await session.get(Registration, uuid.UUID(str(raw_reg_id)))
+            except ValueError:
+                registration = None
     if registration is None:
         return "unknown_checkout"
     event = await session.get(Event, registration.event_id)
 
     # Le placeholder `initiated` est adopté par la première notification ; les
     # notifications suivantes (paiements partiels/relances) créent leur propre ligne.
-    if payment.status != "initiated":
+    if payment is None:
+        payment = Payment(
+            registration_id=registration.id,
+            provider="helloasso",
+            helloasso_checkout_id=checkout_id or None,
+        )
+        session.add(payment)
+    elif payment.status != "initiated":
         payment = Payment(
             registration_id=payment.registration_id,
             provider=payment.provider,
-            helloasso_checkout_id=checkout_id,
+            helloasso_checkout_id=checkout_id or payment.helloasso_checkout_id,
         )
         session.add(payment)
 
+    order_id = data.get("orderId")
+    if order_id is None and isinstance(data.get("order"), dict):
+        order_id = data["order"].get("id")
+
     if state in _AUTHORIZED_STATES:
         payment.helloasso_payment_id = payment_id
-        order_id = payload.get("orderId")
         if order_id is not None:
             # La contrainte UNIQUE n'accepte l'orderId qu'une fois (plusieurs
             # paiements peuvent partager la même commande).
@@ -129,7 +178,7 @@ async def process_payment_notification(session: AsyncSession, payload: dict) -> 
             ).first()
             if taken is None:
                 payment.helloasso_order_id = str(order_id)
-        payment.amount_cents = amount_to_cents(payload)
+        payment.amount_cents = amount_to_cents(data)
         payment.status = "authorized"
         payment.raw_payload = payload
         await _recompute_paid(session, registration)
@@ -150,8 +199,9 @@ async def process_payment_notification(session: AsyncSession, payload: dict) -> 
 
 async def process_order_notification(session: AsyncSession, payload: dict) -> str:
     """Rattache l'`orderId` HelloAsso aux paiements connus de ce checkout (info)."""
-    checkout_id = str(payload.get("checkoutIntentId", ""))
-    order_id = payload.get("id")
+    data, metadata = normalize_notification(payload)
+    checkout_id = extract_checkout_id(data, metadata)
+    order_id = data.get("id")
     if not checkout_id or order_id is None:
         return "ignored"
     payment = await find_payment_by_checkout(session, checkout_id)

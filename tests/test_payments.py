@@ -249,3 +249,68 @@ async def test_payment_return_fallback(client, db_session) -> None:
     assert registration.amount_paid_cents == 1500
     assert registration.status == "confirmed"
     assert "Payé : 15.00" in resp.text
+
+
+async def test_webhook_official_v5_envelope(client, db_session) -> None:
+    """Format officiel v5 : `eventType` + `data` (+ `order.checkoutIntentId`, centimes)."""
+    _, bob, registration = await _setup_pending_payment(client, db_session)
+    client.app.state.http_transport = _mock_transport([])
+    await _pay(client)
+
+    payload = {
+        "eventType": "Payment",
+        "data": {
+            "id": 999001,
+            "amount": 1500,
+            "state": "Authorized",
+            "order": {"id": 888001, "checkoutIntentId": CHECKOUT_ID},
+        },
+        "metadata": {"registration_id": str(registration.id)},
+    }
+    resp = await _webhook(client, payload)
+    assert resp.status_code == 200
+    assert resp.json() == {"result": "processed"}
+
+    await _get_registration(db_session, registration)
+    assert registration.amount_paid_cents == 1500
+    assert registration.status == "confirmed"
+    roles = (
+        (
+            await db_session.execute(
+                select(EventUserRole.role).where(EventUserRole.user_id == bob.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert roles == ["attendee"]
+    payment = (
+        await db_session.execute(select(Payment).where(Payment.helloasso_payment_id == "999001"))
+    ).scalar_one()
+    assert payment.helloasso_order_id == "888001"
+    assert payment.helloasso_checkout_id == CHECKOUT_ID
+
+
+async def test_webhook_official_v5_metadata_registration_fallback(client, db_session) -> None:
+    """Enveloppe v5 avec `checkoutIntentId` inconnu : résolution par `metadata.registration_id`."""
+    _, _, registration = await _setup_pending_payment(client, db_session)
+    client.app.state.http_transport = _mock_transport([])
+    await _pay(client)
+
+    payload = {
+        "eventType": "Payment",
+        "data": {
+            "id": 999002,
+            "amount": 1500,
+            "state": "Authorized",
+            "order": {"id": 888002, "checkoutIntentId": "CI-QA-UNKNOWN"},
+        },
+        "metadata": {"registration_id": str(registration.id)},
+    }
+    resp = await _webhook(client, payload)
+    assert resp.status_code == 200
+    assert resp.json() == {"result": "processed"}
+
+    await _get_registration(db_session, registration)
+    assert registration.amount_paid_cents == 1500
+    assert registration.status == "confirmed"

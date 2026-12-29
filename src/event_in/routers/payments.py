@@ -205,8 +205,10 @@ async def helloasso_webhook(
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=400, detail="Corps JSON invalide.") from exc
 
-    notification = request.headers.get("X-HelloAsso-NotificationType") or str(
-        payload.get("type", "")
+    notification = (
+        request.headers.get("X-HelloAsso-NotificationType")
+        or str(payload.get("eventType", ""))
+        or str(payload.get("type", ""))
     )
     if notification == "Payment":
         result = await payments_service.process_payment_notification(session, payload)
