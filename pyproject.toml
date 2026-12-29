@@ -5,8 +5,10 @@ description = "Gestion d'inscriptions à un évènement"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "aiosmtplib>=5.1.5",
     "alembic>=1.14",
     "asyncpg>=0.30",
+    "email-validator>=2.4.0",
     "fastapi>=0.115",
     "jinja2>=3.1",
     "pydantic-settings>=2.6",
@@ -52,3 +54,7 @@ select = [
     "SIM", # flake8-simplify
     "C4",  # flake8-comprehensions
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+# Depends()/Form() en valeurs par défaut sont le idiome standard de FastAPI.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Form", "fastapi.Query"]
