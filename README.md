@@ -31,9 +31,15 @@ uv run ruff format --check .  # format
 
 ```bash
 cp .env.example .env          # adapter les valeurs
-podman compose up --build     # app sur ${APP_PORT:-8000}, postgres:16-alpine
+podman compose up --build     # postgres + backend + frontend SPA
+                              # la stack est exposée sur ${APP_PORT:-8000} (Nginx du frontend)
 curl "http://localhost:${APP_PORT:-8000}/health"
 ```
+
+Le service `backend` n'expose aucun port hôte : tout le trafic public passe par
+le `frontend` (Nginx unprivileged, port 8080 en interne) qui sert la SPA et
+proxifie `/api/`, `/media/`, `/webhooks/`, `/health` vers le backend — même
+origine, cookies First-Party, pas de CORS.
 
 ## Authentification (Lot 1)
 
@@ -168,15 +174,21 @@ les volumes `pgdata` et `uploads` sont nommés ; le port hôte est configurable
 ```bash
 git clone http://forgejo:3000/Pommovore/Event-in.git && cd Event-in
 cp .env.example .env    # adapter POSTGRES_PASSWORD, DATABASE_URL,
-                        # APP_SECRET_KEY, APP_BASE_URL, APP_ENV
-podman compose up -d --build          # postgres:16-alpine + app
-podman compose ps                     # les deux services doivent être sains
+                        # APP_SECRET_KEY, APP_BASE_URL, APP_ENV, VITE_BASE_PATH
+podman compose up -d --build          # postgres + backend + frontend (Nginx)
+podman compose ps                     # les trois services doivent être sains
 curl -fsS "http://localhost:${APP_PORT:-8000}/health"   # {"status":"ok",...}
 ```
 
-Le conteneur `app` applique `alembic upgrade head` automatiquement au démarrage
+Le conteneur `backend` applique `alembic upgrade head` automatiquement au démarrage
 (les migrations sont idempotentes). Logs et arrêt :
-`podman compose logs -f app`, `podman compose down` (les volumes survivent).
+`podman compose logs -f backend`, `podman compose down` (les volumes survivent).
+
+En production derrière un sous-chemin (`https://…/event-in/`), fixer
+`VITE_BASE_PATH=/event-in/` dans `.env` avant le build : la SPA adapte ses
+assets, son routeur et ses appels API (`/event-in/api/v1/…`) à ce préfixe.
+L'exposition du sous-chemin (réécriture `/event-in/api/…` → backend) est du
+ressort du proxy inverse frontal.
 
 ### Variables `.env` (voir `.env.example`, exhaustif)
 
@@ -190,6 +202,8 @@ Le conteneur `app` applique `alembic upgrade head` automatiquement au démarrage
 | `SESSION_COOKIE_NAME`, `SESSION_TTL_SECONDS`, `AUTH_TOKEN_TTL_MINUTES` | Sessions et jetons de connexion |
 | `UPLOAD_DIR`, `MAX_UPLOAD_SIZE_MB` | Médias (icônes/bannières) |
 | `LOGIN_RATE_LIMIT_PER_MINUTE` | Tentatives de connexion / minute / (IP, adresse) ; `0` désactive |
+| `VITE_BASE_PATH` | Sous-chemin public de la SPA : `/` (dev/test/pré-prod), `/event-in/` (prod) |
+| `VITE_DEFAULT_SKIN` | Skin CSS par défaut de la SPA (`modern` ou `classic`) |
 | `HELLOASSO_*` | Paiement (voir ci-dessous) |
 | `SMTP_*` | Envoi des liens de vérification (vide = journalisé dans les logs) |
 
@@ -228,6 +242,82 @@ peut être ni rétrogradé ni désactivé).
   (`validate_csrf` / `_check_csrf`), à l'exception unique de
   `POST /webhooks/helloasso`, authentifiée par signature HMAC-SHA256
   (server-to-server, sans session ni cookie).
+
+## Front-end SPA (Lot 8)
+
+Le front est une **SPA React 18 + Vite 6 + TypeScript + Tailwind CSS 4**
+(`frontend/`, routage `react-router-dom`, icônes `lucide-react`). Il ne consomme
+que l'API JSON `/api/v1/*` (contrat OpenAPI du Lot 7) ; les routes HTML de
+l'API v1 historique restent servies par le backend mais ne sont plus utilisées.
+
+### Développement local
+
+```bash
+cd frontend
+npm ci
+npm run dev            # Vite sur 5173, proxy /api, /media, /webhooks → 127.0.0.1:8000
+npm run build          # tsc --noEmit + vite build → dist/
+```
+
+### Support sous-chemin
+
+- `vite.config.ts` : `base: process.env.VITE_BASE_PATH || '/'`.
+- `BrowserRouter` : `basename` dérivé de `import.meta.env.BASE_URL`
+  (`/` en dev/test/pré-prod, `/event-in` en prod).
+- `src/api/client.ts` : base `${import.meta.env.BASE_URL}api/v1`,
+  `credentials: 'include'`, jeton CSRF récupéré via `GET /api/v1/auth/csrf` et
+  renvoyé dans `X-CSRF-Token` (rafraîchi automatiquement sur 403).
+
+### Skins CSS (contrat pour le webdesigner)
+
+Chaque skin est **un seul fichier CSS** déposé dans `frontend/public/skins/`
+et chargé dynamiquement (`<link id="ei-skin">`), choisi dans la barre de
+navigation et persisté en `localStorage` (défaut : `VITE_DEFAULT_SKIN`).
+
+Fournis : `modern.css` (*Moderne* — sombre, coins arrondis, accents
+émeraude/indigo) et `classic.css` (*Classique* — clair associatif, contraste
+élevé, cartes bordées nettes, bleu marine/ardoise).
+
+Un skin doit définir les variables CSS :
+
+```
+--ei-bg, --ei-surface, --ei-surface-2, --ei-text, --ei-muted,
+--ei-primary, --ei-primary-text, --ei-accent, --ei-border,
+--ei-radius, --ei-font, --ei-shadow
+```
+
+et habiller les classes sémantiques stables :
+
+```
+.ei-page .ei-nav .ei-brand .ei-nav-links .ei-nav-actions
+.ei-card .ei-card-title .ei-section-title
+.ei-btn-primary .ei-btn-secondary .ei-btn-danger .ei-input .ei-label
+.ei-badge .ei-badge-ok .ei-badge-warn .ei-badge-danger .ei-badge-muted
+.ei-error .ei-success .ei-muted .ei-table
+```
+
+Pour ajouter un skin : créer `public/skins/<id>.css`, l'ajouter à la liste
+`SKINS` dans `src/skins.ts`. La page événement peut surcharger localement
+`--ei-primary`/`--ei-bg`/`--ei-text` avec la décoration saisie par l'organisateur.
+
+### Pages
+
+Accueil (`/`), connexion/vérification (`/auth/login`, `/auth/verify`),
+proposition (`/events/new`), événement décoré avec formulaire dynamique et
+paiement HelloAsso (`/events/:slug`), retours de paiement (`/payment/return`,
+`/back`, `/error`), console (`/admin`), approbations (`/admin/approvals`),
+utilisateurs (`/admin/users`), éditeur d'événement avec contrôle de concurrence
+(`409` géré, `/admin/events/:id/edit`), participants/invitations/rôles/export
+CSV (`/admin/events/:id/registrations`).
+
+### Conteneurs
+
+`frontend/Containerfile` : build `node:22-alpine` (`npm ci && npm run build`,
+`ARG VITE_BASE_PATH`, `ARG VITE_DEFAULT_SKIN`) puis exécution sur
+`nginxinc/nginx-unprivileged:1.27-alpine` (non-root, port 8080).
+`frontend/nginx.conf` proxifie `/api/`, `/media/`, `/webhooks/`, `/health`,
+`/openapi.json` vers `http://backend:8000` et sert la SPA
+(`try_files $uri $uri/ /index.html`).
 
 ## Convention
 
