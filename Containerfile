@@ -12,8 +12,9 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-# Dépendances d'abord (couche mise en cache tant que pyproject/uv.lock sont stables)
-COPY pyproject.toml uv.lock ./
+# Dépendances d'abord (couche mise en cache tant que pyproject/uv.lock sont stables).
+# README.md est requis par hatchling (champ `readme` du pyproject.toml).
+COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --frozen --no-install-project --no-dev
 
 # Source applicative ensuite
