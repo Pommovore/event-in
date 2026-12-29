@@ -1,0 +1,100 @@
+import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { CalendarPlus, Home as HomeIcon, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
+import { useAuth } from './auth/AuthContext';
+import { SKINS, applySkin, currentSkin } from './skins';
+import Home from './pages/Home';
+import LoginPage from './pages/Login';
+import VerifyPage from './pages/Verify';
+import EventNew from './pages/EventNew';
+import EventDetailPage from './pages/EventDetail';
+import { PaymentBackPage, PaymentErrorPage, PaymentReturnPage } from './pages/PaymentPages';
+import AdminDashboard from './pages/admin/Dashboard';
+import AdminApprovals from './pages/admin/Approvals';
+import AdminUsers from './pages/admin/Users';
+import AdminEventEdit from './pages/admin/EventEdit';
+import AdminRegistrations from './pages/admin/Registrations';
+
+function SkinSwitcher() {
+  return (
+    <select
+      className="ei-input"
+      style={{ width: 'auto', padding: '0.25rem 0.5rem' }}
+      defaultValue={currentSkin()}
+      aria-label="Choix du skin"
+      onChange={(e) => applySkin(e.target.value)}
+    >
+      {SKINS.map((skin) => (
+        <option key={skin.id} value={skin.id}>
+          Skin — {skin.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Nav() {
+  const { user, logout } = useAuth();
+  const isConsole = user && ['super-admin', 'admin'].includes(user.global_role);
+  return (
+    <nav className="ei-nav">
+      <NavLink to="/" className="ei-brand">
+        Event<span>-In</span>
+      </NavLink>
+      <div className="ei-nav-links">
+        <NavLink to="/" end>
+          <HomeIcon size={15} /> Accueil
+        </NavLink>
+        {user && (
+          <NavLink to="/events/new">
+            <CalendarPlus size={15} /> Proposer
+          </NavLink>
+        )}
+        {isConsole && (
+          <NavLink to="/admin">
+            <ShieldCheck size={15} /> Administration
+          </NavLink>
+        )}
+      </div>
+      <div className="ei-nav-actions">
+        <SkinSwitcher />
+        {user ? (
+          <button className="ei-btn-secondary" onClick={() => void logout()}>
+            <LogOut size={15} /> Déconnexion
+          </button>
+        ) : (
+          <NavLink to="/auth/login" className="ei-btn-primary" style={{ textDecoration: 'none' }}>
+            <KeyRound size={15} /> Connexion
+          </NavLink>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+export default function App() {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="ei-page ei-muted">Chargement…</div>;
+  return (
+    <>
+      <Nav />
+      <main className="ei-page">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/auth/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
+          <Route path="/auth/verify" element={<VerifyPage />} />
+          <Route path="/events/new" element={user ? <EventNew /> : <Navigate to="/auth/login" replace />} />
+          <Route path="/events/:slug" element={<EventDetailPage />} />
+          <Route path="/events/:slug/payment/return" element={<PaymentReturnPage />} />
+          <Route path="/events/:slug/payment/back" element={<PaymentBackPage />} />
+          <Route path="/events/:slug/payment/error" element={<PaymentErrorPage />} />
+          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/approvals" element={<AdminApprovals />} />
+          <Route path="/admin/users" element={<AdminUsers />} />
+          <Route path="/admin/events/:id/edit" element={<AdminEventEdit />} />
+          <Route path="/admin/events/:id/registrations" element={<AdminRegistrations />} />
+          <Route path="*" element={<div className="ei-card">Page introuvable.</div>} />
+        </Routes>
+      </main>
+    </>
+  );
+}

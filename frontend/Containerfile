@@ -1,0 +1,33 @@
+# syntax=docker/dockerfile:1
+# Event-In — SPA React (Vite + TypeScript + Tailwind), build Node puis Nginx non-root.
+
+# --- Étape de construction : dépendances puis bundle Vite ---
+FROM docker.io/library/node:22-alpine AS build
+
+WORKDIR /app
+
+# Dépendances d'abord (couche mise en cache tant que le lockfile est stable).
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+# Source applicative ensuite
+COPY tsconfig.json vite.config.ts index.html ./
+COPY public ./public
+COPY src ./src
+
+# Sous-chemin public (`/` en dev/test/pré-prod, `/event-in/` en prod) et skin par défaut.
+ARG VITE_BASE_PATH=/
+ARG VITE_DEFAULT_SKIN=modern
+ENV VITE_BASE_PATH=$VITE_BASE_PATH \
+    VITE_DEFAULT_SKIN=$VITE_DEFAULT_SKIN
+
+RUN npm run build
+
+# --- Étape finale : Nginx unprivileged (non-root, écoute sur 8080) ---
+FROM docker.io/nginxinc/nginx-unprivileged:1.27-alpine
+
+# Configuration : SPA + proxy inverse vers le backend (même origine).
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 8080

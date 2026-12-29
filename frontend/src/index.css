@@ -1,0 +1,10 @@
+@import 'tailwindcss';
+
+/* Styles structureux indépendants des skins : les skins fournissent palette et look. */
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; padding: 0; }
+a { color: inherit; }
+button { font-family: inherit; }
+select.ei-input { appearance: auto; }
+textarea.ei-input { min-height: 5rem; resize: vertical; }
+input[type='color'].ei-input { padding: 0.15rem; height: 2.4rem; }
