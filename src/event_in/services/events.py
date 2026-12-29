@@ -1,0 +1,161 @@
+"""Service événements : visibilité, rôles par événement et conversion des invitations."""
+
+import unicodedata
+import uuid
+
+from sqlalchemy import String as _String
+from sqlalchemy import cast, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from event_in.models.events import Event, EventUserRole
+from event_in.models.user import User
+
+# Rôles globaux qui administrant l'application (RBAC applicatif).
+ADMIN_GLOBAL_ROLES = ("super-admin", "admin")
+
+
+async def get_user_event_roles(
+    session: AsyncSession, user_id: uuid.UUID, event_id: uuid.UUID
+) -> list[str]:
+    """Liste des rôles de l'utilisateur sur cet événement (invités inclus)."""
+    rows = (
+        (
+            await session.execute(
+                select(EventUserRole.role).where(
+                    EventUserRole.event_id == event_id,
+                    EventUserRole.user_id == user_id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return list(rows)
+
+
+def is_platform_admin(user: User | None) -> bool:
+    """L'utilisateur est-il administrateur applicatif (admin ou super-admin) ?"""
+    return user is not None and user.global_role in ADMIN_GLOBAL_ROLES
+
+
+async def is_event_admin(session: AsyncSession, user: User | None, event: Event) -> bool:
+    """Droits d'administrateur de CET événement.
+
+    Vrai uniquement pour `super-admin`, `admin` (global) ou le rôle strict
+    `event-admin` sur l'événement — jamais pour `invited-event-admin`, `crew`,
+    `volunteer` ou `attendee`.
+    """
+    if is_platform_admin(user):
+        return True
+    if user is None:
+        return False
+    count = (
+        await session.execute(
+            select(func.count())
+            .select_from(EventUserRole)
+            .where(
+                EventUserRole.event_id == event.id,
+                EventUserRole.user_id == user.id,
+                EventUserRole.role == "event-admin",
+            )
+        )
+    ).scalar_one()
+    return count > 0
+
+
+async def can_view_event(session: AsyncSession, user: User | None, event: Event) -> bool:
+    """Règle de visibilité d'un événement (404 côté route si faux)."""
+    if event.status == "published":
+        if event.visibility == "public":
+            return True
+        # Événement privé : administrateurs ou membres de l'événement (invités inclus).
+        if user is None or not is_platform_admin(user):
+            if user is None:
+                return False
+            roles = await get_user_event_roles(session, user.id, event.id)
+            return len(roles) > 0
+        return True
+
+    # pending_approval / rejected / archived : créateur, administrateurs, event-admin.
+    if user is None:
+        return False
+    if is_platform_admin(user) or event.created_by == user.id:
+        return True
+    roles = await get_user_event_roles(session, user.id, event.id)
+    return "event-admin" in roles
+
+
+async def assign_event_role(
+    session: AsyncSession,
+    event_id: uuid.UUID,
+    user_id: uuid.UUID,
+    role: str,
+    assigned_by: uuid.UUID | None = None,
+) -> None:
+    """Ajoute un rôle sur l'événement s'il n'existe pas déjà (idempotent)."""
+    existing = (
+        await session.execute(
+            select(EventUserRole).where(
+                EventUserRole.event_id == event_id,
+                EventUserRole.user_id == user_id,
+                EventUserRole.role == role,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is None:
+        session.add(
+            EventUserRole(event_id=event_id, user_id=user_id, role=role, assigned_by=assigned_by)
+        )
+
+
+async def convert_invited_roles_for_user(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Convertit les rôles `invited-<statut>` en `<statut>` à la vérification de l'identité.
+
+    Appelé quand une identité passe de `verified_at IS NULL` à vérifiée :
+    chaque pré-invitation devient un rôle définitif, en sautant la conversion
+    si le rôle définitif existe déjà (le rôle invité est alors simplement retiré).
+    """
+    rows = (
+        (
+            await session.execute(
+                select(EventUserRole).where(
+                    EventUserRole.user_id == user_id,
+                    cast(EventUserRole.role, _String).like("invited-%"),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not rows:
+        return
+
+    current = {
+        (r.event_id, r.role)
+        for r in (
+            await session.execute(select(EventUserRole).where(EventUserRole.user_id == user_id))
+        )
+        .scalars()
+        .all()
+    }
+    for invited in rows:
+        base_role = invited.role.removeprefix("invited-")
+        if (invited.event_id, base_role) not in current:
+            session.add(
+                EventUserRole(
+                    event_id=invited.event_id,
+                    user_id=user_id,
+                    role=base_role,
+                    assigned_by=invited.assigned_by,
+                )
+            )
+            current.add((invited.event_id, base_role))
+        await session.delete(invited)
+
+
+def slugify(title: str) -> str:
+    """Construit un slug URL-safe à partir d'un titre (sans accents, minuscules)."""
+    normalized = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
+    words = "".join(c if c.isalnum() else "-" for c in normalized.lower()).split("-")
+    slug = "-".join(word for word in words if word)
+    return slug[:90] or "evenement"

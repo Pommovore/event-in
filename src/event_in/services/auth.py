@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from event_in.config import Settings
 from event_in.models.auth import AuthToken, UserSession
 from event_in.models.user import User, UserIdentity
+from event_in.services.events import convert_invited_roles_for_user
 
 # Clé fixe du verrou advisory PostgreSQL protégeant l'attribution du premier utilisateur.
 _FIRST_USER_LOCK_KEY = 20261229
@@ -90,6 +91,9 @@ async def verify_identity_and_get_user(
     if identity is not None:
         if identity.verified_at is None:
             identity.verified_at = utcnow()
+            # Lot 2 : les pré-invitations `invited-*` deviennent des rôles définitifs
+            # au moment où l'identité est confirmée.
+            await convert_invited_roles_for_user(session, identity.user_id)
         user = await session.get(User, identity.user_id)
         await session.commit()
         assert user is not None

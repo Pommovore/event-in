@@ -47,3 +47,23 @@ async def require_user(user: User | None = Depends(get_current_user)) -> User:
             detail="Authentification requise.",
         )
     return user
+
+
+async def require_admin(user: User = Depends(require_user)) -> User:
+    """Exige un administrateur applicatif (`super-admin` ou `admin`) ; 403 sinon."""
+    if user.global_role not in ("super-admin", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Droits d'administration requis.",
+        )
+    return user
+
+
+async def require_super_admin(user: User = Depends(require_user)) -> User:
+    """Exige un `super-admin` ; 403 sinon."""
+    if user.global_role != "super-admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Droits de super-administration requis.",
+        )
+    return user
