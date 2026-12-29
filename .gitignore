@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+
+# Tests / lint
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environnement (jamais de secret committé)
+.env
+.env.*
+!.env.example
+
+# uv
+uv.lock.*
+
+# Éditeurs
+.idea/
+.vscode/
