@@ -33,6 +33,27 @@ class Settings(BaseSettings):
     upload_dir: Path = Path("/app/data/uploads")
     max_upload_size_mb: int = 5
 
+    # --- HelloAsso (Lot 5) ---
+    helloasso_env: str = "sandbox"  # `sandbox` ou `production`
+    helloasso_client_id: str = ""
+    helloasso_client_secret: str = ""
+    helloasso_org_slug: str = ""
+    helloasso_webhook_secret: str = ""
+
+    @property
+    def helloasso_base_url(self) -> str:
+        """URL de base de l'API HelloAsso selon l'environnement choisi."""
+        if self.helloasso_env == "production":
+            return "https://api.helloasso.com"
+        return "https://sandbox.helloasso.com"
+
+    @property
+    def helloasso_configured(self) -> bool:
+        """Le paiement HelloAsso est-il utilisable (identifiants complets) ?"""
+        return bool(
+            self.helloasso_client_id and self.helloasso_client_secret and self.helloasso_org_slug
+        )
+
     # --- SMTP (laisser SMTP_HOST vide en dev/test : le lien est journalisé) ---
     smtp_host: str = ""
     smtp_port: int = 587
