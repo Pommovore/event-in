@@ -1,14 +1,22 @@
 """Fixtures partagées : instance PostgreSQL de test et utilitaires."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from event_in.channels.email import EmailChannel
+from event_in.config import Settings
+from event_in.main import create_app
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,3 +59,55 @@ def migrated_database(database_url: str) -> str:
         check=True,
     )
     return database_url
+
+
+def extract_csrf(html: str) -> str:
+    """Récupère la valeur du champ caché CSRF dans une page HTML."""
+    match = re.search(r'name="csrf_token" value="([^"]+)"', html)
+    assert match is not None, "champ caché csrf_token introuvable dans la page"
+    return match.group(1)
+
+
+class RecordingEmailChannel(EmailChannel):
+    """Canal courriel factice : enregistre les envois au lieu d'envoyer."""
+
+    def __init__(self) -> None:
+        super().__init__(Settings(_env_file=None))
+        self.sends: list[tuple[str, str]] = []
+
+    async def send_verification(self, identifier: str, link: str) -> None:
+        self.sends.append((identifier, link))
+
+
+@pytest.fixture()
+async def db_session(database_url: str) -> AsyncIterator[AsyncSession]:
+    """Session SQL directe pour inspecter la base ; tables purgées après chaque test."""
+    engine = create_async_engine(database_url)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with session_factory() as session:
+            yield session
+    finally:
+        async with engine.begin() as connection:
+            await connection.execute(
+                text("TRUNCATE users, user_identities, auth_tokens, sessions CASCADE")
+            )
+        await engine.dispose()
+
+
+@pytest.fixture()
+async def client(migrated_database: str, db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    """Client HTTP asynchrone sur l'app de test, avec canal courriel factice."""
+    settings = Settings(
+        _env_file=None,
+        database_url=migrated_database,
+        app_secret_key="test-secret-key",
+    )
+    app = create_app(settings)
+    recorder = RecordingEmailChannel()
+    async with app.router.lifespan_context(app):
+        app.state.channels["email"] = recorder
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as http_client:
+            http_client.recorder = recorder  # type: ignore[attr-defined]
+            yield http_client
