@@ -10,6 +10,7 @@ from event_in.models.events import (
     EventPricingTier,
     EventUserRole,
 )
+from event_in.models.registrations import REGISTRATION_STATUSES, Registration
 from event_in.models.user import GLOBAL_ROLES, User, UserIdentity
 
 __all__ = [
@@ -22,6 +23,8 @@ __all__ = [
     "EventPricingTier",
     "EventUserRole",
     "GLOBAL_ROLES",
+    "REGISTRATION_STATUSES",
+    "Registration",
     "User",
     "UserIdentity",
     "UserSession",
