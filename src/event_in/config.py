@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     upload_dir: Path = Path("/app/data/uploads")
     max_upload_size_mb: int = 5
 
+    # --- Exploitation (Lot 6) ---
+    login_rate_limit_per_minute: int = 10  # 0 = limite désactivée
+
     # --- HelloAsso (Lot 5) ---
     helloasso_env: str = "sandbox"  # `sandbox` ou `production`
     helloasso_client_id: str = ""

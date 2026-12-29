@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -56,17 +56,32 @@ async def login_submit(
         raise HTTPException(status_code=403, detail="Jeton CSRF invalide.")
 
     channel_obj = request.app.state.channels.get(channel)
+    identifier = ""
     if channel_obj is not None:
         try:
             identifier = channel_obj.normalize_identifier(email)
         except ValueError:
             identifier = ""
-        if identifier:
-            raw_token = await auth_service.create_auth_token(
-                session, channel_obj.name, identifier, settings
-            )
-            link = f"{settings.app_base_url}/auth/verify?token={raw_token}"
-            await channel_obj.send_verification(identifier, link)
+
+    # Anti-brute-force : fenêtre glissante par (IP, adresse) ; 0 = désactivé.
+    client_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (
+        request.client.host if request.client else "unknown"
+    )
+    limiter = request.app.state.login_rate_limiter
+    rate_key = f"{client_ip}:{identifier or email}"
+    if not limiter.allow(rate_key, settings.login_rate_limit_per_minute):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Trop de tentatives de connexion. Réessayez plus tard.",
+            headers={"Retry-After": str(limiter.retry_after_seconds(rate_key))},
+        )
+
+    if channel_obj is not None and identifier:
+        raw_token = await auth_service.create_auth_token(
+            session, channel_obj.name, identifier, settings
+        )
+        link = f"{settings.app_base_url}/auth/verify?token={raw_token}"
+        await channel_obj.send_verification(identifier, link)
 
     # Message générique : ne révèle jamais si l'adresse est connue ou non.
     return templates.TemplateResponse(

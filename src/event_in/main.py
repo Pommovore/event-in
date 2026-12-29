@@ -24,6 +24,7 @@ from event_in.routers import events as events_router
 from event_in.routers import payments as payments_router
 from event_in.security import generate_csrf_pair, set_csrf_cookie
 from event_in.services.media import register_media_route
+from event_in.services.rate_limit import SlidingWindowRateLimiter
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -46,7 +47,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title=app_settings.app_name,
         version=__version__,
         lifespan=lifespan,
+        # En production, aucune exposition publique du plan d'API (OpenAPI/Docs).
+        docs_url=None if app_settings.app_env == "production" else "/docs",
+        redoc_url=None if app_settings.app_env == "production" else "/redoc",
+        openapi_url=None if app_settings.app_env == "production" else "/openapi.json",
     )
+    app.state.login_rate_limiter = SlidingWindowRateLimiter()
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        """En-têtes de sécurité HTTP sur toutes les réponses."""
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        return response
+
     app.include_router(auth_router.router)
     app.include_router(events_router.router)
     app.include_router(admin_router.router)
