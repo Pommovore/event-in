@@ -90,7 +90,10 @@ async def db_session(database_url: str) -> AsyncIterator[AsyncSession]:
     finally:
         async with engine.begin() as connection:
             await connection.execute(
-                text("TRUNCATE users, user_identities, auth_tokens, sessions CASCADE")
+                text(
+                    "TRUNCATE users, user_identities, auth_tokens, sessions, "
+                    "events, event_pricing_tiers, event_user_roles CASCADE"
+                )
             )
         await engine.dispose()
 
