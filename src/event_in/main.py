@@ -21,6 +21,7 @@ from event_in.routers import admin as admin_router
 from event_in.routers import auth as auth_router
 from event_in.routers import events as events_router
 from event_in.security import generate_csrf_pair, set_csrf_cookie
+from event_in.services.media import register_media_route
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -47,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router.router)
     app.include_router(events_router.router)
     app.include_router(admin_router.router)
+    register_media_route(app)
 
     @app.get("/", response_class=HTMLResponse)
     async def index(

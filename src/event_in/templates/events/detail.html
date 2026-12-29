@@ -5,12 +5,40 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{ event.title }} — {{ app_name }}</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    {% set theme = theme or {} %}
+    {% set primary = theme.get('primary_color', '#10b981') %}
+    {% set bg = theme.get('bg_color', '#020617') %}
+    {% set text = theme.get('text_color', '#f1f5f9') %}
+    <style>
+      body {
+        --event-primary: {{ primary }};
+        --event-bg: {{ bg }};
+        --event-text: {{ text }};
+        background-color: var(--event-bg);
+        color: var(--event-text);
+      }
+      .event-accent { color: var(--event-primary); }
+      .event-button {
+        background-color: var(--event-primary);
+        color: var(--event-bg);
+      }
+    </style>
   </head>
-  <body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center py-10">
+  <body class="min-h-screen flex items-center justify-center py-10">
     <main class="max-w-lg w-full px-6 space-y-6">
+      {% if theme.get('banner_filename') %}
+      <img src="/media/{{ event.id }}/{{ theme.banner_filename }}" alt="Bannière de {{ event.title }}"
+           class="w-full rounded-lg object-cover" />
+      {% endif %}
+
       <header class="space-y-2 text-center">
-        <h1 class="text-3xl font-bold tracking-tight">{{ event.title }}</h1>
-        <p class="text-sm text-slate-400">
+        <h1 class="text-3xl font-bold tracking-tight flex items-center justify-center gap-3">
+          {% if theme.get('logo_filename') %}
+          <img src="/media/{{ event.id }}/{{ theme.logo_filename }}" alt="" class="h-10 w-10 rounded object-contain" />
+          {% endif %}
+          {{ event.title }}
+        </h1>
+        <p class="text-sm opacity-70">
           <span class="rounded bg-slate-800 px-2 py-0.5">{{ event.visibility }}</span>
           <span class="rounded bg-slate-800 px-2 py-0.5">{{ event.status }}</span>
           {% if event.starts_at %}
@@ -35,14 +63,46 @@
           {% for tier in tiers %}
           <li class="flex justify-between rounded-lg border border-slate-800 bg-slate-900 p-3 text-sm">
             <span>{{ tier.name }}</span>
-            <span class="font-semibold text-emerald-300">{{ '%.2f'|format(tier.price_cents / 100) | replace('.', ',') }} €</span>
+            <span class="event-accent font-semibold">{{ '%.2f'|format(tier.price_cents / 100) | replace('.', ',') }} €</span>
           </li>
           {% endfor %}
         </ul>
         {% else %}
-        <p class="text-sm text-slate-500">Aucun tarif précisé pour le moment.</p>
+        <p class="text-sm opacity-60">Aucun tarif précisé pour le moment.</p>
         {% endif %}
       </section>
+
+      {% if event.form_schema %}
+      <section class="space-y-2">
+        <h2 class="text-xl font-semibold">Formulaire de participation (aperçu)</h2>
+        <div class="space-y-3 rounded-lg border border-slate-800 bg-slate-900 p-4">
+          {% for field in event.form_schema %}
+          <div class="space-y-1">
+            <label class="block text-sm opacity-80">
+              {{ field.label }}{% if field.required %} *{% endif %}
+            </label>
+            {% if field.type == 'textarea' %}
+            <textarea disabled placeholder="{{ field.label }}"
+                      class="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm"></textarea>
+            {% elif field.type == 'select' %}
+            <select disabled class="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+              {% for option in field.options or [] %}
+              <option>{{ option }}</option>
+              {% endfor %}
+            </select>
+            {% elif field.type == 'checkbox' %}
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" disabled /> {{ field.label }}
+            </label>
+            {% else %}
+            <input type="{{ field.type }}" disabled placeholder="{{ field.label }}"
+                   class="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
 
       {% if roles %}
       <section class="space-y-2">
@@ -55,7 +115,7 @@
       </section>
       {% endif %}
 
-      <p class="text-center text-sm"><a href="/" class="text-slate-400 hover:text-slate-200">← Retour à l'accueil</a></p>
+      <p class="text-center text-sm"><a href="/" class="opacity-60 hover:opacity-100">← Retour à l'accueil</a></p>
     </main>
   </body>
 </html>

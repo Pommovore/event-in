@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Utilisateurs — {{ app_name }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center py-10">
+    <main class="max-w-4xl w-full px-6 space-y-6">
+      <form class="hidden" aria-hidden="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      </form>
+      <header class="flex items-center justify-between">
+        <h1 class="text-3xl font-bold tracking-tight">Gestion des utilisateurs</h1>
+        <a href="/admin" class="text-sm text-slate-400 hover:text-slate-200">← Console</a>
+      </header>
+      {% if actor.global_role != 'super-admin' %}
+      <p class="rounded-md border border-amber-700 bg-amber-950 p-3 text-sm text-amber-200">
+        En tant qu'« admin », vous ne pouvez modifier que les utilisateurs « user »
+        (nom affiché et activation uniquement).
+      </p>
+      {% endif %}
+
+      <table class="w-full text-sm">
+        <thead class="text-left text-slate-400">
+          <tr>
+            <th class="py-2 pr-3">Identifiant</th>
+            <th class="py-2 pr-3">Nom affiché</th>
+            <th class="py-2 pr-3">Rôle global</th>
+            <th class="py-2 pr-3">Actif</th>
+            <th class="py-2">Modifier</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user, email in rows %}
+          {% set editable = actor.global_role == 'super-admin' or user.global_role == 'user' %}
+          <tr class="border-t border-slate-800 align-top">
+            <td class="py-2 pr-3">{{ email or user.id }}</td>
+            <td class="py-2 pr-3">{{ user.display_name or '—' }}</td>
+            <td class="py-2 pr-3">{{ user.global_role }}</td>
+            <td class="py-2 pr-3">{{ 'oui' if user.is_active else 'non' }}</td>
+            <td class="py-2">
+              {% if editable %}
+              <form method="post" action="/admin/users/{{ user.id }}" class="flex flex-wrap items-center gap-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <input type="text" name="display_name" value="{{ user.display_name or '' }}"
+                       placeholder="Nom affiché" maxlength="120"
+                       class="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs" />
+                {% if actor.global_role == 'super-admin' %}
+                <select name="global_role" class="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs">
+                  {% for role in global_roles %}
+                  <option value="{{ role }}" {% if role == user.global_role %}selected{% endif %}>{{ role }}</option>
+                  {% endfor %}
+                </select>
+                {% else %}
+                <input type="hidden" name="global_role" value="user" />
+                {% endif %}
+                <label class="flex items-center gap-1 text-xs text-slate-300">
+                  <input type="checkbox" name="is_active" value="on" {% if user.is_active %}checked{% endif %} />
+                  actif
+                </label>
+                <button type="submit"
+                        class="rounded-md bg-emerald-500 px-2 py-1 text-xs font-semibold text-slate-950 hover:bg-emerald-400">
+                  Enregistrer
+                </button>
+              </form>
+              {% else %}
+              <span class="text-xs text-slate-500">réservé au super-admin</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

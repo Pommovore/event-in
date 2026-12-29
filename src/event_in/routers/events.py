@@ -15,7 +15,9 @@ from event_in.dependencies import get_current_user, get_session, require_user
 from event_in.models.events import Event, EventPricingTier
 from event_in.models.user import User
 from event_in.security import CSRF_COOKIE_NAME, generate_csrf_pair, set_csrf_cookie, validate_csrf
+from event_in.services import admin as admin_service
 from event_in.services import events as events_service
+from event_in.services.media import MEDIA_FILENAME_RE
 
 router = APIRouter(prefix="/events", tags=["events"])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
@@ -159,12 +161,25 @@ async def detail(
     if user is not None:
         roles = await events_service.get_user_event_roles(session, user.id, event.id)
 
+    # Décoration : seules les couleurs #RRGGBB validées traversent vers le gabarit.
+    raw_theme = dict(event.theme_config or {})
+    theme: dict = {
+        key: raw_theme[key]
+        for key in ("primary_color", "bg_color", "text_color")
+        if admin_service.is_valid_hex_color(str(raw_theme.get(key, "")))
+    }
+    for slot in ("logo_filename", "banner_filename"):
+        value = raw_theme.get(slot)
+        if isinstance(value, str) and MEDIA_FILENAME_RE.fullmatch(value):
+            theme[slot] = value
+
     return templates.TemplateResponse(
         request,
         "events/detail.html",
         {
             "app_name": request.app.state.settings.app_name,
             "event": event,
+            "theme": theme,
             "tiers": sorted(
                 (t for t in event.pricing_tiers if t.is_active),
                 key=lambda t: (t.sort_order, t.price_cents),
