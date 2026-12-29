@@ -4,12 +4,14 @@ import hashlib
 import hmac
 import secrets
 
-from fastapi import Response
+from fastapi import Request, Response
 
 from event_in.config import Settings
 
 CSRF_COOKIE_NAME = "event_in_csrf"
 CSRF_COOKIE_MAX_AGE_SECONDS = 3600
+# En-tête alternatif pour les clients JSON (SPA) : même valeur que le champ caché.
+CSRF_HEADER_NAME = "X-CSRF-Token"
 
 
 def _sign(secret_key: str, raw: str) -> str:
@@ -28,6 +30,14 @@ def validate_csrf(secret_key: str, raw: str | None, token: str | None) -> bool:
     if not raw or not token:
         return False
     return hmac.compare_digest(_sign(secret_key, raw), token)
+
+
+def extract_csrf_token(request: Request, form_token: str | None = None) -> str | None:
+    """Jeton CSRF porté par la requête : en-tête `X-CSRF-Token` (SPA), sinon champ de formulaire."""
+    header = request.headers.get(CSRF_HEADER_NAME.lower())
+    if header:
+        return header
+    return form_token or None
 
 
 def set_csrf_cookie(response: Response, settings: Settings, raw: str) -> None:

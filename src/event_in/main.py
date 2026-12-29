@@ -19,6 +19,7 @@ from event_in.models.events import Event, EventUserRole
 from event_in.models.registrations import Registration
 from event_in.models.user import User
 from event_in.routers import admin as admin_router
+from event_in.routers import api_v1
 from event_in.routers import auth as auth_router
 from event_in.routers import events as events_router
 from event_in.routers import payments as payments_router
@@ -70,6 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(events_router.router)
     app.include_router(admin_router.router)
     app.include_router(payments_router.router)
+    app.include_router(api_v1.router)
     register_media_route(app)
 
     @app.get("/", response_class=HTMLResponse)
