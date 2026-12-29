@@ -35,6 +35,26 @@ podman compose up --build     # app sur ${APP_PORT:-8000}, postgres:16-alpine
 curl "http://localhost:${APP_PORT:-8000}/health"
 ```
 
+## Authentification (Lot 1)
+
+Connexion passwordless par lien envoyé sur un canal (email) :
+
+- `GET /auth/login` — formulaire canal + adresse (CSRF).
+- `POST /auth/login` — envoie le lien `{APP_BASE_URL}/auth/verify?token=…`
+  (message générique anti-énumération).
+- `GET /auth/verify` — consomme le jeton (usage unique, TTL 15 min), crée la
+  session (cookie `HttpOnly`, `SameSite=Lax`, `Secure` en production).
+- `POST /auth/logout` — supprime la session et le cookie.
+
+Le **premier utilisateur** créé devient `super-admin` (verrou advisory
+PostgreSQL contre les courses) ; les suivants sont `user`.
+
+En dev/test, laisser `SMTP_HOST` vide dans `.env` : le lien est journalisé dans
+les logs de l'application. Pour des envois réels en local :
+`podman compose --profile mailpit up -d` puis `SMTP_HOST=mailpit`.
+
+Le conteneur `app` applique `alembic upgrade head` automatiquement au démarrage.
+
 ## Convention
 
 Voir `HERMES_RULES.md` (code en anglais, commentaires/docstrings/UI en français,
