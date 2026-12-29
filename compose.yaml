@@ -1,0 +1,36 @@
+# Event-In — stack de test (compatible Podman rootless).
+# Variables via le fichier `.env` (voir `.env.example`).
+
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-event_in}
+      POSTGRES_PASSWORD: ${POST…WORD est requis (voir .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-event_in}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-event_in} -d ${POSTGRES_DB:-event_in}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Containerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:***@postgres:5432/${POSTGRES_DB:-event_in}
+      APP_ENV: ${APP_ENV:-test}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
