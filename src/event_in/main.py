@@ -16,6 +16,7 @@ from event_in.config import Settings, get_settings
 from event_in.database import build_engine, build_session_factory, check_database
 from event_in.dependencies import get_current_user, get_session
 from event_in.models.events import Event, EventUserRole
+from event_in.models.registrations import Registration
 from event_in.models.user import User
 from event_in.routers import admin as admin_router
 from event_in.routers import auth as auth_router
@@ -79,9 +80,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         select(Event)
                         .distinct()
                         .outerjoin(EventUserRole, EventUserRole.event_id == Event.id)
+                        .outerjoin(Registration, Registration.event_id == Event.id)
                         .where(
                             (EventUserRole.user_id == current_user.id)
                             | (Event.created_by == current_user.id)
+                            | (Registration.user_id == current_user.id)
                         )
                         .order_by(Event.created_at.desc())
                     )

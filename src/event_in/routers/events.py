@@ -13,10 +13,12 @@ from sqlalchemy.orm import selectinload
 
 from event_in.dependencies import get_current_user, get_session, require_user
 from event_in.models.events import Event, EventPricingTier
+from event_in.models.registrations import Registration
 from event_in.models.user import User
 from event_in.security import CSRF_COOKIE_NAME, generate_csrf_pair, set_csrf_cookie, validate_csrf
 from event_in.services import admin as admin_service
 from event_in.services import events as events_service
+from event_in.services import registrations as registrations_service
 from event_in.services.media import MEDIA_FILENAME_RE
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -161,6 +163,16 @@ async def detail(
     if user is not None:
         roles = await events_service.get_user_event_roles(session, user.id, event.id)
 
+    registration = None
+    if user is not None:
+        registration = await registrations_service.get_registration(session, event.id, user.id)
+    active_tiers = sorted(
+        (t for t in event.pricing_tiers if t.is_active),
+        key=lambda t: (t.sort_order, t.price_cents),
+    )
+    # Montant fixé par une invitation : le choix de palier est alors masqué.
+    amount_locked = registration is not None and registration.amount_due_cents > 0
+
     # Décoration : seules les couleurs #RRGGBB validées traversent vers le gabarit.
     raw_theme = dict(event.theme_config or {})
     theme: dict = {
@@ -173,17 +185,109 @@ async def detail(
         if isinstance(value, str) and MEDIA_FILENAME_RE.fullmatch(value):
             theme[slot] = value
 
-    return templates.TemplateResponse(
+    csrf_raw, csrf_token = generate_csrf_pair(request.app.state.settings.app_secret_key)
+    response = templates.TemplateResponse(
         request,
         "events/detail.html",
         {
             "app_name": request.app.state.settings.app_name,
             "event": event,
+            "current_user": user,
             "theme": theme,
-            "tiers": sorted(
-                (t for t in event.pricing_tiers if t.is_active),
-                key=lambda t: (t.sort_order, t.price_cents),
-            ),
+            "tiers": active_tiers,
+            "registration": registration,
+            "amount_locked": amount_locked,
+            "form_schema": event.form_schema or [],
+            "csrf_token": csrf_token,
             "roles": roles,
         },
     )
+    set_csrf_cookie(response, request.app.state.settings, csrf_raw)
+    return response
+
+
+@router.post("/{slug}/register")
+async def register(
+    request: Request,
+    slug: str,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_user),
+    csrf_token: str = Form(""),
+    pricing_tier_id: str = Form(""),
+) -> RedirectResponse:
+    """Inscription dynamique : réponses validées selon `form_schema`, statut selon montant."""
+    settings = request.app.state.settings
+    if not validate_csrf(
+        settings.app_secret_key, request.cookies.get(CSRF_COOKIE_NAME), csrf_token
+    ):
+        raise HTTPException(status_code=403, detail="Jeton CSRF invalide.")
+
+    event = (await session.execute(select(Event).where(Event.slug == slug))).scalar_one_or_none()
+    if event is None or not await events_service.can_view_event(session, user, event):
+        raise HTTPException(status_code=404, detail="Événement introuvable.")
+
+    answers_raw = dict((await request.form()).items())
+    try:
+        answers = registrations_service.validate_form_answers(event.form_schema or [], answers_raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    registration = await registrations_service.get_registration(session, event.id, user.id)
+
+    # Montant dû : celui fixé par l'invitation prime ; sinon le palier choisi ; sinon 0.
+    if registration is not None and registration.amount_due_cents > 0:
+        amount_cents = registration.amount_due_cents
+        tier_id = registration.pricing_tier_id
+    else:
+        tier_id = None
+        amount_cents = 0
+        pricing_tier_id = pricing_tier_id.strip()
+        if pricing_tier_id:
+            try:
+                tier_uuid = uuid_module.UUID(pricing_tier_id)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail="Palier invalide.") from exc
+            tier = (
+                await session.execute(
+                    select(EventPricingTier).where(
+                        EventPricingTier.id == tier_uuid,
+                        EventPricingTier.event_id == event.id,
+                        EventPricingTier.is_active.is_(True),
+                    )
+                )
+            ).scalar_one_or_none()
+            if tier is None:
+                raise HTTPException(status_code=400, detail="Palier invalide.")
+            amount_cents = tier.price_cents
+            tier_id = tier.id
+
+    status = registrations_service.compute_registration_status(
+        amount_cents, event.manual_validation_only
+    )
+    if registration is None:
+        registration = Registration(
+            event_id=event.id,
+            user_id=user.id,
+            status=status,
+            pricing_tier_id=tier_id,
+            form_answers=answers,
+            amount_due_cents=amount_cents,
+        )
+        session.add(registration)
+    else:
+        registration.status = status
+        registration.form_answers = answers
+        registration.pricing_tier_id = tier_id
+        if not (
+            registration.amount_due_cents > 0 and amount_cents == registration.amount_due_cents
+        ):
+            registration.amount_due_cents = amount_cents
+
+    if status == "confirmed":
+        # Adhésion implicite : `attendee` seulement si aucun rôle n'est déjà porté.
+        existing_roles = await events_service.get_user_event_roles(session, user.id, event.id)
+        if not existing_roles:
+            await events_service.assign_event_role(session, event.id, user.id, "attendee", user.id)
+
+    await session.commit()
+    return RedirectResponse(url=f"/events/{event.slug}", status_code=303)

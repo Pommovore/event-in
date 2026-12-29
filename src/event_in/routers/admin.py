@@ -4,7 +4,7 @@ import json
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
@@ -17,13 +17,17 @@ from event_in.dependencies import (
     require_console_access,
     require_event_admin,
 )
-from event_in.models.events import Event, EventPricingTier
+from event_in.models.events import Event, EventPricingTier, EventUserRole
+from event_in.models.registrations import Registration
 from event_in.models.user import User, UserIdentity
 from event_in.routers.events import _parse_datetime, _parse_price_cents
 from event_in.security import CSRF_COOKIE_NAME, generate_csrf_pair, set_csrf_cookie, validate_csrf
 from event_in.services import admin as admin_service
+from event_in.services import auth as auth_service
 from event_in.services import events as events_service
+from event_in.services import invitations
 from event_in.services import media as media_service
+from event_in.services import registrations as registrations_service
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
@@ -468,3 +472,276 @@ async def theme_save(
     event.theme_config = theme
     await session.commit()
     return RedirectResponse(url=f"/admin/events/{event.id}/edit", status_code=303)
+
+
+# ------------------------------------------- Invitations, participants & export
+
+
+@router.post("/events/{event_id}/invite")
+async def invite_participant(
+    request: Request,
+    event_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_event_admin),
+    csrf_token: str = Form(""),
+    email: str = Form(""),
+    roles: list[str] = Form(default=[]),
+    amount_eur: str = Form("0"),
+) -> RedirectResponse:
+    """Invite un participant : pré-crée le compte si l'email est inconnu.
+
+    Les rôles demandés sont posés en `invited-<statut>` pour un compte non vérifié
+    (bascule automatique en `<statut>` à la confirmation du lien), en `<statut>`
+    direct pour un utilisateur déjà vérifié.
+    """
+    _check_csrf(request, csrf_token)
+    event = await _load_editable_event(session, event_id)
+    settings = request.app.state.settings
+
+    channel = request.app.state.channels.get("email")
+    if channel is None:
+        raise HTTPException(status_code=500, detail="Canal courriel non configuré.")
+    try:
+        identifier = channel.normalize_identifier(email)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Adresse courriel invalide : {email}") from exc
+
+    roles = sorted(set(roles))
+    if not roles or not set(roles) <= set(invitations.INVITABLE_ROLES):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Rôles invalides : choisir parmi {invitations.INVITABLE_ROLES}.",
+        )
+    amount_cents = _parse_price_cents(amount_eur or "0")
+
+    invited_user, is_new_user = await invitations.invite_user(
+        session, settings, event.id, identifier, roles, amount_cents, user.id
+    )
+
+    if is_new_user:
+        raw_token = await auth_service.create_auth_token(session, "email", identifier, settings)
+        link = f"{settings.app_base_url}/auth/verify?token={raw_token}"
+        await channel.send_verification(identifier, link)
+
+    return RedirectResponse(url=f"/admin/events/{event.id}/registrations", status_code=303)
+
+
+@router.get("/events/{event_id}/registrations", response_class=HTMLResponse)
+async def registrations_page(
+    request: Request,
+    event_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_event_admin),
+) -> HTMLResponse:
+    """Liste des participants/invités : rôles cumulés, statuts, montants, réponses."""
+    event = await _load_editable_event(session, event_id)
+    registrations = (
+        (
+            await session.execute(
+                select(Registration)
+                .where(Registration.event_id == event.id)
+                .order_by(Registration.created_at)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    rows = []
+    for registration in registrations:
+        participant = await session.get(User, registration.user_id)
+        email = (
+            (
+                await session.execute(
+                    select(UserIdentity.identifier).where(
+                        UserIdentity.user_id == registration.user_id,
+                        UserIdentity.channel == "email",
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+        roles = (
+            (
+                await session.execute(
+                    select(EventUserRole.role).where(
+                        EventUserRole.event_id == event.id,
+                        EventUserRole.user_id == registration.user_id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        rows.append(
+            {
+                "registration": registration,
+                "participant": participant,
+                "email": email,
+                "roles": sorted(roles),
+            }
+        )
+
+    csrf_raw, csrf_token = _csrf_pair(request)
+    response = templates.TemplateResponse(
+        request,
+        "admin/registrations.html",
+        {
+            "app_name": request.app.state.settings.app_name,
+            "event": event,
+            "rows": rows,
+            "assignable_roles": invitations.INVITABLE_ROLES,
+            "csrf_token": csrf_token,
+        },
+    )
+    set_csrf_cookie(response, request.app.state.settings, csrf_raw)
+    return response
+
+
+@router.post("/events/{event_id}/registrations/{registration_id}/decision")
+async def registration_decision(
+    request: Request,
+    event_id: uuid.UUID,
+    registration_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_event_admin),
+    csrf_token: str = Form(""),
+    decision: str = Form(""),
+) -> RedirectResponse:
+    """Valide (`confirmed`) ou refuse (`rejected`) une inscription ; renseigne `decided_by`."""
+    _check_csrf(request, csrf_token)
+    event = await _load_editable_event(session, event_id)
+    if decision not in ("confirmed", "rejected"):
+        raise HTTPException(status_code=400, detail="Décision invalide.")
+    registration = await session.get(Registration, registration_id)
+    if registration is None or registration.event_id != event.id:
+        raise HTTPException(status_code=404, detail="Inscription introuvable.")
+
+    registration.status = decision
+    registration.decided_by = user.id
+    await session.commit()
+    return RedirectResponse(url=f"/admin/events/{event.id}/registrations", status_code=303)
+
+
+@router.post("/events/{event_id}/roles")
+async def manage_roles(
+    request: Request,
+    event_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_event_admin),
+    csrf_token: str = Form(""),
+    target_user_id: uuid.UUID = Form(...),
+    role: str = Form(...),
+    action: str = Form("add"),
+) -> RedirectResponse:
+    """Attribue ou retire un rôle d'événement.
+
+    Règle stricte : nommer un co-`event-admin` exige que son inscription soit
+    `confirmed` (400 sinon).
+    """
+    _check_csrf(request, csrf_token)
+    event = await _load_editable_event(session, event_id)
+    if role not in invitations.INVITABLE_ROLES:
+        raise HTTPException(status_code=400, detail=f"Rôle invalide : {role}.")
+    if action not in ("add", "remove"):
+        raise HTTPException(status_code=400, detail="Action invalide.")
+    if await session.get(User, target_user_id) is None:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
+
+    if action == "add" and role == "event-admin":
+        registration = await registrations_service.get_registration(
+            session, event.id, target_user_id
+        )
+        if registration is None or registration.status != "confirmed":
+            raise HTTPException(
+                status_code=400,
+                detail="Un co-event-admin doit avoir une inscription confirmée.",
+            )
+
+    if action == "add":
+        await events_service.assign_event_role(session, event.id, target_user_id, role, user.id)
+    else:
+        existing = (
+            await session.execute(
+                select(EventUserRole).where(
+                    EventUserRole.event_id == event.id,
+                    EventUserRole.user_id == target_user_id,
+                    EventUserRole.role == role,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            await session.delete(existing)
+    await session.commit()
+    return RedirectResponse(url=f"/admin/events/{event.id}/registrations", status_code=303)
+
+
+@router.get("/events/{event_id}/export.csv")
+async def export_csv(
+    request: Request,
+    event_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_event_admin),
+) -> Response:
+    """Export CSV `utf-8-sig` des inscrits, colonnes dynamiques et anti-injection."""
+    event = await _load_editable_event(session, event_id)
+    registrations = (
+        (
+            await session.execute(
+                select(Registration)
+                .where(Registration.event_id == event.id)
+                .order_by(Registration.created_at)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    rows = []
+    for registration in registrations:
+        participant = await session.get(User, registration.user_id)
+        email = (
+            (
+                await session.execute(
+                    select(UserIdentity.identifier).where(
+                        UserIdentity.user_id == registration.user_id,
+                        UserIdentity.channel == "email",
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+        roles = (
+            (
+                await session.execute(
+                    select(EventUserRole.role).where(
+                        EventUserRole.event_id == event.id,
+                        EventUserRole.user_id == registration.user_id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        rows.append(
+            {
+                "user_id": registration.user_id,
+                "email": email or "",
+                "nom_affiche": (participant.display_name if participant else "") or "",
+                "roles_evenement": "+".join(sorted(roles)),
+                "statut_inscription": registration.status,
+                "montant_du_eur": f"{registration.amount_due_cents / 100:.2f}",
+                "montant_paye_eur": f"{registration.amount_paid_cents / 100:.2f}",
+                "date_inscription": registration.created_at.strftime("%Y-%m-%d %H:%M"),
+                "form_answers": registration.form_answers or {},
+            }
+        )
+
+    csv_text = registrations_service.build_registrations_csv(event.form_schema or [], rows)
+    return Response(
+        content=csv_text.encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="inscrits-{event.slug}.csv"',
+        },
+    )

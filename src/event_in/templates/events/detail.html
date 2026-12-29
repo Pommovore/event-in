@@ -56,53 +56,85 @@
       </p>
       {% endif %}
 
-      <section class="space-y-2">
-        <h2 class="text-xl font-semibold">Tarifs</h2>
-        {% if tiers %}
-        <ul class="space-y-2">
-          {% for tier in tiers %}
-          <li class="flex justify-between rounded-lg border border-slate-800 bg-slate-900 p-3 text-sm">
-            <span>{{ tier.name }}</span>
-            <span class="event-accent font-semibold">{{ '%.2f'|format(tier.price_cents / 100) | replace('.', ',') }} €</span>
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <p class="text-sm opacity-60">Aucun tarif précisé pour le moment.</p>
-        {% endif %}
+      {% if registration %}
+      <section class="rounded-lg border border-slate-800 bg-slate-900 p-4 text-sm space-y-1">
+        <h2 class="text-xl font-semibold">Votre inscription</h2>
+        <p>
+          Statut : <span class="rounded bg-slate-800 px-2 py-0.5">{{ registration.status }}</span>
+          {% if registration.amount_due_cents %}
+          <span>Montant dû :
+            {{ '%.2f'|format(registration.amount_due_cents / 100) | replace('.', ',') }} €</span>
+          {% endif %}
+          {% if registration.amount_paid_cents %}
+          <span>Payé :
+            {{ '%.2f'|format(registration.amount_paid_cents / 100) | replace('.', ',') }} €</span>
+          {% endif %}
+        </p>
       </section>
+      {% endif %}
 
-      {% if event.form_schema %}
-      <section class="space-y-2">
-        <h2 class="text-xl font-semibold">Formulaire de participation (aperçu)</h2>
-        <div class="space-y-3 rounded-lg border border-slate-800 bg-slate-900 p-4">
-          {% for field in event.form_schema %}
+      <section class="space-y-3">
+        <h2 class="text-xl font-semibold">S'inscrire</h2>
+        {% if current_user is none %}
+        <p class="text-sm opacity-70">
+          <a href="/auth/login" class="event-button rounded-md px-3 py-1.5 font-semibold">
+            Connectez-vous pour vous inscrire
+          </a>
+        </p>
+        {% else %}
+        <form method="post" action="/events/{{ event.slug }}/register" class="space-y-3 rounded-lg border border-slate-800 bg-slate-900 p-4">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+
+          {% if tiers and not amount_locked %}
+          <div class="space-y-1">
+            <label class="block text-sm opacity-80">Formule tarifaire</label>
+            <select name="pricing_tier_id" class="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+              <option value="">Gratuit</option>
+              {% for tier in tiers %}
+              <option value="{{ tier.id }}">{{ tier.name }} —
+                {{ '%.2f'|format(tier.price_cents / 100) | replace('.', ',') }} €</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% elif amount_locked %}
+          <p class="text-sm opacity-70">Montant fixé par votre invitation :
+            {{ '%.2f'|format(registration.amount_due_cents / 100) | replace('.', ',') }} €.</p>
+          {% endif %}
+
+          {% for field in form_schema %}
           <div class="space-y-1">
             <label class="block text-sm opacity-80">
               {{ field.label }}{% if field.required %} *{% endif %}
             </label>
+            {% set saved = (registration.form_answers or {}).get(field.key) if registration else None %}
             {% if field.type == 'textarea' %}
-            <textarea disabled placeholder="{{ field.label }}"
-                      class="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm"></textarea>
+            <textarea name="answer_{{ field.key }}" rows="3"
+                      class="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm">{{ saved or '' }}</textarea>
             {% elif field.type == 'select' %}
-            <select disabled class="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+            <select name="answer_{{ field.key }}" class="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+              <option value="">—</option>
               {% for option in field.options or [] %}
-              <option>{{ option }}</option>
+              <option value="{{ option }}" {% if saved == option %}selected{% endif %}>{{ option }}</option>
               {% endfor %}
             </select>
             {% elif field.type == 'checkbox' %}
             <label class="flex items-center gap-2 text-sm">
-              <input type="checkbox" disabled /> {{ field.label }}
+              <input type="checkbox" name="answer_{{ field.key }}" value="on" {% if saved %}checked{% endif %} />
+              {{ field.label }}
             </label>
             {% else %}
-            <input type="{{ field.type }}" disabled placeholder="{{ field.label }}"
+            <input type="{{ field.type }}" name="answer_{{ field.key }}" value="{{ saved or '' }}"
                    class="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
             {% endif %}
           </div>
           {% endfor %}
-        </div>
+
+          <button type="submit" class="event-button rounded-md px-4 py-2 text-sm font-semibold">
+            Envoyer mon inscription
+          </button>
+        </form>
+        {% endif %}
       </section>
-      {% endif %}
 
       {% if roles %}
       <section class="space-y-2">
