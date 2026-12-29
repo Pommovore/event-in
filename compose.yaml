@@ -13,7 +13,9 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-event_in} -d ${POSTGRES_DB:-event_in}"]
+      # `$$` = variable évaluée par le shell dans le conteneur (POSTGRES_USER/POSTGRES_DB y sont définis),
+      # évite plusieurs interpolations compose dans une même valeur (limite podman-compose).
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-event_in} -d $${POSTGRES_DB:-event_in}"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -25,7 +27,9 @@ services:
       dockerfile: Containerfile
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:***@postgres:5432/${POSTGRES_DB:-event_in}
+      # Interpolation simple : podman-compose ne supporte pas plusieurs ${} dans une même valeur.
+      # DATABASE_URL doit pointer vers le service postgres (voir .env.example).
+      DATABASE_URL: ${DATABASE_URL}
       APP_ENV: ${APP_ENV:-test}
     ports:
       - "${APP_PORT:-8000}:8000"
