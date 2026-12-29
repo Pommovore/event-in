@@ -1,5 +1,6 @@
-# Event-In — stack de test (compatible Podman rootless).
+# Event-In — stack unifiée (compatible Podman rootless).
 # Variables via le fichier `.env` (voir `.env.example`).
+# Règles podman-compose : pas d'interpolation `:?`, une seule interpolation par valeur.
 
 services:
   postgres:
@@ -21,24 +22,39 @@ services:
       retries: 10
       start_period: 10s
 
-  app:
+  backend:
     build:
       context: .
       dockerfile: Containerfile
     restart: unless-stopped
-    # Variables applicatives (APP_*, SMTP_*, SESSION_*, DATABASE_URL) via `.env`
+    # Variables applicatives (APP_*, SMTP_*, SESSION_*, LOGIN_*, HELLOASSO_*, DATABASE_URL) via `.env`
     # — évite les interpolations multiples non supportées par podman-compose.
     env_file:
       - .env
     environment:
       DATABASE_URL: ${DATABASE_URL}
       APP_ENV: ${APP_ENV:-test}
-    ports:
-      - "${APP_PORT:-8000}:8000"
+    # Pas de port hôte : le trafic public passe par le `frontend` (Nginx, même origine).
     volumes:
       - uploads:/app/data/uploads
     depends_on:
       postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Containerfile
+      args:
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
+        VITE_DEFAULT_SKIN: ${VITE_DEFAULT_SKIN:-modern}
+    restart: unless-stopped
+    # Seule porte exposée de la stack ; Nginx proxifie /api, /media, /webhooks, /health
+    # vers `backend` en interne (même origine, cookies First-Party).
+    ports:
+      - "${APP_PORT:-8000}:8080"
+    depends_on:
+      backend:
         condition: service_healthy
 
   # Serveur SMTP de test (optionnel) : podman compose --profile mailpit up -d
