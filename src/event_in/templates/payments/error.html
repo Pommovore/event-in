@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paiement interrompu — {{ app_name }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center py-10">
+    <main class="max-w-md w-full px-6 space-y-6 text-center">
+      <h1 class="text-2xl font-bold tracking-tight text-red-300">Paiement interrompu</h1>
+      <p class="text-sm text-slate-400">
+        Le paiement n'est pas allé au bout. Votre inscription reste en attente de paiement ;
+        vous pouvez réessayer.
+      </p>
+      <p class="text-sm">
+        <a href="/events/{{ slug }}" class="text-emerald-300 hover:underline">Retour à l'événement</a>
+      </p>
+    </main>
+  </body>
+</html>

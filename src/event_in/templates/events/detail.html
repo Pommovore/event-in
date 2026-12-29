@@ -136,6 +136,25 @@
         {% endif %}
       </section>
 
+      {% if registration and registration.status in ('pending_payment', 'invited')
+            and registration.amount_due_cents - registration.amount_paid_cents > 0 %}
+      <section class="rounded-lg border border-emerald-800 bg-slate-900 p-4 text-sm space-y-3">
+        <h2 class="text-xl font-semibold">Paiement</h2>
+        <p>
+          Reste à payer :
+          <span class="event-accent font-semibold">
+            {{ '%.2f'|format((registration.amount_due_cents - registration.amount_paid_cents) / 100) | replace('.', ',') }} €
+          </span>
+        </p>
+        <form method="post" action="/events/{{ event.slug }}/pay">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <button type="submit" class="event-button rounded-md px-4 py-2 text-sm font-semibold">
+            Payer avec HelloAsso
+          </button>
+        </form>
+      </section>
+      {% endif %}
+
       {% if roles %}
       <section class="space-y-2">
         <h2 class="text-xl font-semibold">Vos rôles sur cet événement</h2>

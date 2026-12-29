@@ -1,0 +1,103 @@
+"""Client HTTP de l'API HelloAsso v5 (OAuth2 client_credentials + checkout intents)."""
+
+import time
+from typing import Any
+
+import httpx
+
+from event_in.config import Settings
+
+
+class HelloAssoError(Exception):
+    """Erreur d'appel à l'API HelloAsso."""
+
+
+class HelloAssoNotConfigured(HelloAssoError):
+    """Identifiants HelloAsso absents de la configuration."""
+
+
+class HelloAssoClient:
+    """Client asynchrone HelloAsso avec cache mémoire du jeton OAuth2."""
+
+    def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
+        if not settings.helloasso_configured:
+            raise HelloAssoNotConfigured(
+                "HelloAsso non configuré : HELLOASSO_CLIENT_ID, "
+                "HELLOASSO_CLIENT_SECRET et HELLOASSO_ORG_SLUG sont requis."
+            )
+        self._settings = settings
+        self._transport = transport
+        self._token: str | None = None
+        self._token_expires_at: float = 0.0
+
+    async def _client(self) -> httpx.AsyncClient:
+        """Client httpx interne (transport injectable pour les tests)."""
+        return httpx.AsyncClient(
+            base_url=self._settings.helloasso_base_url, transport=self._transport
+        )
+
+    async def _get_token(self) -> str:
+        """Jeton OAuth2 `client_credentials`, caché jusqu'à expiration proche."""
+        if self._token is not None and time.time() < self._token_expires_at - 30:
+            return self._token
+        async with await self._client() as client:
+            response = await client.post(
+                "/oauth2/token",
+                data={"grant_type": "client_credentials"},
+                auth=(self._settings.helloasso_client_id, self._settings.helloasso_client_secret),
+            )
+        if response.status_code != 200:
+            raise HelloAssoError(f"OAuth2 HelloAsso refusé ({response.status_code}).")
+        payload = response.json()
+        self._token = payload["access_token"]
+        self._token_expires_at = time.time() + float(payload.get("expires_in", 300))
+        return self._token
+
+    async def _request(self, method: str, path: str, **kwargs: Any) -> dict:
+        """Requête API authentifiée ; lève `HelloAssoError` en cas d'échec."""
+        token = await self._get_token()
+        async with await self._client() as client:
+            response = await client.request(
+                method, path, headers={"Authorization": f"Bearer {token}"}, **kwargs
+            )
+        if response.status_code >= 400:
+            raise HelloAssoError(f"HelloAsso {method} {path} : HTTP {response.status_code}.")
+        if not response.content:
+            return {}
+        return response.json()
+
+    async def create_checkout_intent(
+        self,
+        amount_cents: int,
+        *,
+        back_url: str,
+        error_url: str,
+        return_url: str,
+        metadata: dict[str, str],
+        thread_name: str = "Paiement inscription",
+    ) -> dict:
+        """Crée une intention de paiement pour `amount_cents` ; retourne la réponse API.
+
+        Réponse attendue : `{"checkoutIntentId": ..., "checkoutUrl": ..., ...}`.
+        """
+        path = f"/v5/organizations/{self._settings.helloasso_org_slug}/checkout-intents"
+        return await self._request(
+            "POST",
+            path,
+            json={
+                "amount": amount_cents,
+                "threadName": thread_name,
+                "backUrl": back_url,
+                "errorUrl": error_url,
+                "returnUrl": return_url,
+                "metadata": metadata,
+                "externalReferences": [metadata.get("registration_id", "")],
+            },
+        )
+
+    async def get_checkout_intent(self, checkout_id: str) -> dict:
+        """Récupère une intention de paiement (vérification de secours au retour)."""
+        path = (
+            f"/v5/organizations/{self._settings.helloasso_org_slug}/checkout-intents/{checkout_id}"
+        )
+        return await self._request("GET", path)
