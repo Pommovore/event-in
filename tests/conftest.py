@@ -101,16 +101,23 @@ async def db_session(database_url: str) -> AsyncIterator[AsyncSession]:
 @pytest.fixture()
 async def client(migrated_database: str, db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
     """Client HTTP asynchrone sur l'app de test, avec canal courriel factice."""
+    upload_dir = tempfile.mkdtemp(prefix="event-in-uploads-")
     settings = Settings(
         _env_file=None,
         database_url=migrated_database,
         app_secret_key="test-secret-key",
+        upload_dir=upload_dir,
     )
     app = create_app(settings)
     recorder = RecordingEmailChannel()
-    async with app.router.lifespan_context(app):
-        app.state.channels["email"] = recorder
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as http_client:
-            http_client.recorder = recorder  # type: ignore[attr-defined]
-            yield http_client
+    try:
+        async with app.router.lifespan_context(app):
+            app.state.channels["email"] = recorder
+            transport = ASGITransport(app=app)
+            async with AsyncClient(
+                transport=transport, base_url="http://testserver"
+            ) as http_client:
+                http_client.recorder = recorder  # type: ignore[attr-defined]
+                yield http_client
+    finally:
+        shutil.rmtree(upload_dir, ignore_errors=True)
