@@ -7,7 +7,8 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-event_in}
-      POSTGRES_PASSWORD: ${POST…WORD est requis (voir .env.example)}
+      # POSTGRES_PASSWORD est requis — définir une valeur réelle dans `.env` (voir .env.example)
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-event_in}
     volumes:
       - pgdata:/var/lib/postgresql/data
