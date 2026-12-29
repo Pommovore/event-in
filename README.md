@@ -77,6 +77,28 @@ Le conteneur `app` applique `alembic upgrade head` automatiquement au démarrage
 - À la confirmation d'une identité (vérification email), les pré-invitations
   `invited-<statut>` sont converties en `<statut>` (doublons évités).
 
+## Console d'administration & médias (Lot 3)
+
+- `GET /admin` (`require_console_access` : `super-admin`, `admin` ou `event-admin`
+  d'au moins un événement ; 403 strict pour `user`, `crew`, `volunteer`, `attendee`,
+  `invited-event-admin`). Les admins globaux voient tous les événements + liens
+  Approbations/Utilisateurs ; un `event-admin` ne voit que ses événements.
+- `GET /admin/users` + `POST /admin/users/{id}` (`require_admin`) : le `super-admin`
+  gère rôle/nom/activation de tous (le dernier `super-admin` actif ne peut être
+  rétrogradé ni désactivé) ; l'`admin` ne touche que les `user` (nom/activation,
+  403 sur toute promotion ou édition d'un pair).
+- `GET /admin/events/{id}/edit` + POSTs `info`, `tiers`, `tiers/{tier_id}`,
+  `form-schema`, `theme` (`require_event_admin` : globaux ou `event-admin` de CET
+  événement) : paliers (prix EUR → centimes, ordre, activation), formulaire
+  dynamique JSON validé par Pydantic (types text/textarea/number/email/select/
+  checkbox/date, options pour select, clés uniques, ordre du tableau = affichage),
+  couleurs `#RRGGBB` et uploads images.
+- Uploads : extensions `.png/.jpg/.jpeg/.webp` uniquement (SVG exclu), magic bytes
+  vérifiés, taille max `MAX_UPLOAD_SIZE_MB`, stockage `UPLOAD_DIR/{event_id}/` ;
+  lecture par `GET /media/{event_id}/{filename}` (nom validé, anti path traversal).
+- `GET /events/{slug}` applique la décoration (variables CSS `--event-primary`,
+  `--event-bg`, `--event-text`), logo/bannière et l'aperçu du formulaire dynamique.
+
 ## Convention
 
 Voir `HERMES_RULES.md` (code en anglais, commentaires/docstrings/UI en français,
