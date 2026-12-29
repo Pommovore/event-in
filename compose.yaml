@@ -26,9 +26,11 @@ services:
       context: .
       dockerfile: Containerfile
     restart: unless-stopped
+    # Variables applicatives (APP_*, SMTP_*, SESSION_*, DATABASE_URL) via `.env`
+    # — évite les interpolations multiples non supportées par podman-compose.
+    env_file:
+      - .env
     environment:
-      # Interpolation simple : podman-compose ne supporte pas plusieurs ${} dans une même valeur.
-      # DATABASE_URL doit pointer vers le service postgres (voir .env.example).
       DATABASE_URL: ${DATABASE_URL}
       APP_ENV: ${APP_ENV:-test}
     ports:
@@ -36,6 +38,14 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  # Serveur SMTP de test (optionnel) : podman compose --profile mailpit up -d
+  # puis SMTP_HOST=mailpit dans `.env` ; interface web sur le port 8025.
+  mailpit:
+    image: docker.io/axllent/mailpit:latest
+    profiles: ["mailpit"]
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
 
 volumes:
   pgdata:
