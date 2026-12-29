@@ -107,6 +107,9 @@ async def client(migrated_database: str, db_session: AsyncSession) -> AsyncItera
         database_url=migrated_database,
         app_secret_key="test-secret-key",
         upload_dir=upload_dir,
+        helloasso_client_id="test-client-id",
+        helloasso_client_secret="test-client-secret",
+        helloasso_org_slug="test-org",
     )
     app = create_app(settings)
     recorder = RecordingEmailChannel()
@@ -118,6 +121,7 @@ async def client(migrated_database: str, db_session: AsyncSession) -> AsyncItera
                 transport=transport, base_url="http://testserver"
             ) as http_client:
                 http_client.recorder = recorder  # type: ignore[attr-defined]
+                http_client.app = app  # type: ignore[attr-defined]
                 yield http_client
     finally:
         shutil.rmtree(upload_dir, ignore_errors=True)
