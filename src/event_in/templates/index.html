@@ -22,15 +22,21 @@
           <span class="font-semibold text-slate-200">{{ user_email or 'identifiant inconnu' }}</span>
           — rôle : <span class="font-semibold text-slate-200">{{ current_user.global_role }}</span>
         </p>
-        <form method="post" action="/auth/logout">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-          <button
-            type="submit"
-            class="rounded-md border border-slate-600 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800"
-          >
-            Se déconnecter
-          </button>
-        </form>
+        <div class="flex flex-wrap justify-center gap-2">
+          <a href="/events/new" class="rounded-md border border-slate-600 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800">Proposer un événement</a>
+          {% if is_admin %}
+          <a href="/admin/approvals" class="rounded-md border border-amber-600 px-3 py-1.5 text-sm text-amber-300 hover:bg-slate-800">Administration</a>
+          {% endif %}
+          <form method="post" action="/auth/logout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <button
+              type="submit"
+              class="rounded-md border border-slate-600 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800"
+            >
+              Se déconnecter
+            </button>
+          </form>
+        </div>
       </div>
       {% else %}
       <p>
@@ -41,6 +47,42 @@
           Se connecter
         </a>
       </p>
+      {% endif %}
+
+      <section class="text-left space-y-2">
+        <h2 class="text-xl font-semibold">Événements à venir</h2>
+        {% if public_events %}
+        <ul class="space-y-2">
+          {% for event in public_events %}
+          <li class="rounded-lg border border-slate-800 bg-slate-900 p-3 text-sm">
+            <a href="/events/{{ event.slug }}" class="font-semibold text-emerald-300 hover:underline">{{ event.title }}</a>
+            {% if event.starts_at %}
+            <span class="text-slate-400"> — {{ event.starts_at.strftime('%d/%m/%Y %H:%M') }}</span>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-sm text-slate-500">Aucun événement public pour le moment.</p>
+        {% endif %}
+      </section>
+
+      {% if current_user %}
+      <section class="text-left space-y-2">
+        <h2 class="text-xl font-semibold">Mes événements</h2>
+        {% if my_events %}
+        <ul class="space-y-2">
+          {% for event in my_events %}
+          <li class="rounded-lg border border-slate-800 bg-slate-900 p-3 text-sm">
+            <a href="/events/{{ event.slug }}" class="font-semibold text-emerald-300 hover:underline">{{ event.title }}</a>
+            <span class="text-slate-400">— statut : {{ event.status }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-sm text-slate-500">Vous n'avez pas encore d'événement.</p>
+        {% endif %}
+      </section>
       {% endif %}
 
       <div

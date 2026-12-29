@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Approbations — {{ app_name }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center py-10">
+    <main class="max-w-2xl w-full px-6 space-y-6">
+      <h1 class="text-3xl font-bold tracking-tight text-center">File d'approbation</h1>
+
+      {% if pending %}
+      <ul class="space-y-3">
+        {% for event, proposer_email in pending %}
+        <li class="rounded-lg border border-slate-800 bg-slate-900 p-4 space-y-2">
+          <div class="flex items-baseline justify-between gap-3">
+            <a href="/events/{{ event.slug }}" class="font-semibold text-emerald-300 hover:underline">{{ event.title }}</a>
+            <span class="text-xs text-slate-500">
+              proposé par {{ proposer_email or '—' }} · {{ event.visibility }}
+            </span>
+          </div>
+          {% if event.description %}
+          <p class="text-sm text-slate-400 line-clamp-3">{{ event.description }}</p>
+          {% endif %}
+          <div class="flex gap-2">
+            <form method="post" action="/admin/events/{{ event.id }}/approve">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <button type="submit"
+                      class="rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400">
+                Approuver
+              </button>
+            </form>
+            <form method="post" action="/admin/events/{{ event.id }}/reject">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <button type="submit"
+                      class="rounded-md border border-red-500 px-3 py-1.5 text-sm text-red-300 hover:bg-red-950">
+                Refuser
+              </button>
+            </form>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-center text-sm text-slate-500">Aucun événement en attente d'approbation.</p>
+      {% endif %}
+
+      <p class="text-center text-sm"><a href="/" class="text-slate-400 hover:text-slate-200">← Retour à l'accueil</a></p>
+    </main>
+  </body>
+</html>

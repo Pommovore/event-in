@@ -7,14 +7,19 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from event_in import __version__
 from event_in.channels.email import EmailChannel
 from event_in.config import Settings, get_settings
 from event_in.database import build_engine, build_session_factory, check_database
-from event_in.dependencies import get_current_user
+from event_in.dependencies import get_current_user, get_session
+from event_in.models.events import Event, EventUserRole
 from event_in.models.user import User
+from event_in.routers import admin as admin_router
 from event_in.routers import auth as auth_router
+from event_in.routers import events as events_router
 from event_in.security import generate_csrf_pair, set_csrf_cookie
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
@@ -40,13 +45,49 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.include_router(auth_router.router)
+    app.include_router(events_router.router)
+    app.include_router(admin_router.router)
 
     @app.get("/", response_class=HTMLResponse)
     async def index(
         request: Request,
+        session: AsyncSession = Depends(get_session),
         current_user: User | None = Depends(get_current_user),
     ) -> HTMLResponse:
-        """Page d'accueil : état connecté (email + rôle) ou lien de connexion."""
+        """Accueil : événements publics publiés, événements personnels, administration."""
+        public_events = (
+            (
+                await session.execute(
+                    select(Event)
+                    .where(Event.status == "published", Event.visibility == "public")
+                    .order_by(Event.starts_at.is_(None), Event.starts_at, Event.created_at.desc())
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+        my_events = []
+        is_admin = False
+        if current_user is not None:
+            is_admin = current_user.global_role in ("super-admin", "admin")
+            my_events = (
+                (
+                    await session.execute(
+                        select(Event)
+                        .distinct()
+                        .outerjoin(EventUserRole, EventUserRole.event_id == Event.id)
+                        .where(
+                            (EventUserRole.user_id == current_user.id)
+                            | (Event.created_by == current_user.id)
+                        )
+                        .order_by(Event.created_at.desc())
+                    )
+                )
+                .scalars()
+                .all()
+            )
+
         user_email = None
         if current_user is not None:
             user_email = next(
@@ -63,6 +104,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "current_user": current_user,
                 "user_email": user_email,
                 "csrf_token": csrf_token,
+                "public_events": public_events,
+                "my_events": my_events,
+                "is_admin": is_admin,
             },
         )
         set_csrf_cookie(response, app_settings, csrf_raw)

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ event.title }} — {{ app_name }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center py-10">
+    <main class="max-w-lg w-full px-6 space-y-6">
+      <header class="space-y-2 text-center">
+        <h1 class="text-3xl font-bold tracking-tight">{{ event.title }}</h1>
+        <p class="text-sm text-slate-400">
+          <span class="rounded bg-slate-800 px-2 py-0.5">{{ event.visibility }}</span>
+          <span class="rounded bg-slate-800 px-2 py-0.5">{{ event.status }}</span>
+          {% if event.starts_at %}
+          <span>Début : {{ event.starts_at.strftime('%d/%m/%Y %H:%M') }}</span>
+          {% endif %}
+          {% if event.ends_at %}
+          <span>— Fin : {{ event.ends_at.strftime('%d/%m/%Y %H:%M') }}</span>
+          {% endif %}
+        </p>
+      </header>
+
+      {% if event.description %}
+      <p class="whitespace-pre-line rounded-lg border border-slate-800 bg-slate-900 p-4 text-sm">
+        {{ event.description }}
+      </p>
+      {% endif %}
+
+      <section class="space-y-2">
+        <h2 class="text-xl font-semibold">Tarifs</h2>
+        {% if tiers %}
+        <ul class="space-y-2">
+          {% for tier in tiers %}
+          <li class="flex justify-between rounded-lg border border-slate-800 bg-slate-900 p-3 text-sm">
+            <span>{{ tier.name }}</span>
+            <span class="font-semibold text-emerald-300">{{ '%.2f'|format(tier.price_cents / 100) | replace('.', ',') }} €</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-sm text-slate-500">Aucun tarif précisé pour le moment.</p>
+        {% endif %}
+      </section>
+
+      {% if roles %}
+      <section class="space-y-2">
+        <h2 class="text-xl font-semibold">Vos rôles sur cet événement</h2>
+        <p class="text-sm">
+          {% for role in roles %}
+          <span class="rounded bg-slate-800 px-2 py-0.5">{{ role }}</span>
+          {% endfor %}
+        </p>
+      </section>
+      {% endif %}
+
+      <p class="text-center text-sm"><a href="/" class="text-slate-400 hover:text-slate-200">← Retour à l'accueil</a></p>
+    </main>
+  </body>
+</html>
