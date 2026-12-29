@@ -55,6 +55,28 @@ les logs de l'application. Pour des envois réels en local :
 
 Le conteneur `app` applique `alembic upgrade head` automatiquement au démarrage.
 
+## Événements, RBAC & approbation (Lot 2)
+
+- Accueil : liste des événements `public`+`published`, « Mes événements » pour les
+  connectés, lien « Administration » pour `admin`/`super-admin`.
+- `GET|POST /events/new` (connecté) : proposition. Un `admin`/`super-admin` publie
+  directement (et devient `event-admin`), un `user` simple crée un événement en
+  `pending_approval`. Palier tarifaire initial optionnel (prix saisi en EUR,
+  stocké en centimes).
+- `GET /events/{slug}` : page dédiée, filtrée par `can_view_event` :
+  - `public`+`published` : tous ;
+  - `private`+`published` : admins ou membres de l'événement (rôles `invited-*` inclus) ;
+  - autres statuts : créateur, admins globaux, `event-admin` de l'événement ;
+  - sinon 404.
+- `GET /admin/approvals` + `POST /admin/events/{id}/approve|reject` (`require_admin`) :
+  l'approbation publie l'événement, renseigne `approved_by` et nomme le créateur
+  `event-admin`.
+- Rôles par événement (`event_user_roles`) : `event-admin`, `attendee`, `crew`,
+  `volunteer` et leurs variantes `invited-*`. `is_event_admin` est strict :
+  `invited-event-admin`, `crew`, `volunteer`, `attendee` n'ont aucun droit d'admin.
+- À la confirmation d'une identité (vérification email), les pré-invitations
+  `invited-<statut>` sont converties en `<statut>` (doublons évités).
+
 ## Convention
 
 Voir `HERMES_RULES.md` (code en anglais, commentaires/docstrings/UI en français,
