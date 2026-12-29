@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ app_name }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center">
+    <main class="max-w-md w-full px-6 text-center space-y-6">
+      <h1 class="text-4xl font-bold tracking-tight">{{ app_name }}</h1>
+      <p class="text-slate-400">
+        Gestion d'inscriptions à un évènement — environnement
+        <span class="font-semibold text-slate-200">{{ app_env }}</span>.
+      </p>
+
+      <div
+        hx-get="/health"
+        hx-trigger="load, every 30s"
+        hx-swap="innerHTML"
+        class="rounded-lg border border-slate-800 bg-slate-900 p-4 text-sm"
+      >
+        Vérification de l'état…
+      </div>
+
+      <template id="health-tpl"></template>
+      <script>
+        document.body.addEventListener("htmx:afterSwap", (evt) => {
+          if (evt.target.getAttribute("hx-get") !== "/health") return;
+          try {
+            const data = JSON.parse(evt.detail.xhr.responseText);
+            const up = data.database === "up";
+            evt.target.innerHTML =
+              '<span class="inline-flex items-center gap-2">' +
+              '<span class="h-2.5 w-2.5 rounded-full ' +
+              (up ? "bg-emerald-400" : "bg-red-400") +
+              '"></span>' +
+              "Base de données : " + (up ? "en ligne" : "hors ligne") +
+              "</span>";
+          } catch {
+            evt.target.innerHTML = "Base de données : hors ligne";
+          }
+        });
+      </script>
+    </main>
+  </body>
+</html>
