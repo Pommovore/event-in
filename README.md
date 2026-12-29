@@ -145,6 +145,90 @@ Le conteneur `app` applique `alembic upgrade head` automatiquement au démarrage
 - Config : `HELLOASSO_ENV` (`sandbox`/`production`), `HELLOASSO_CLIENT_ID`,
   `HELLOASSO_CLIENT_SECRET`, `HELLOASSO_ORG_SLUG`, `HELLOASSO_WEBHOOK_SECRET`.
 
+## Durcissement & environnements (Lot 6)
+
+### Trois environnements logiques (`APP_ENV`)
+
+Les **mêmes images conteneurs** circulent de `test` vers `pre-production` puis
+`production` : seule la configuration change, jamais le code.
+
+| `APP_ENV` | Usage | Comportement |
+|---|---|---|
+| `test` | CI et stack de test locale | Docs API exposées, cookies sans `Secure` |
+| `pre-production` | Recette pré-mise en production | Docs API exposées, cookies sans `Secure` |
+| `production` | Production publique | `/docs`, `/redoc`, `/openapi.json` répondent `404` ; cookies de session `Secure` |
+
+### Déploiement Podman rootless
+
+Prérequis : Podman ≥ 4 en mode rootless + `podman-compose`. L'image
+(`Containerfile` multi-stage) tourne sous l'utilisateur non-root `10001:10001` ;
+les volumes `pgdata` et `uploads` sont nommés ; le port hôte est configurable
+(rootless oblige, ≥ 1024).
+
+```bash
+git clone http://forgejo:3000/Pommovore/Event-in.git && cd Event-in
+cp .env.example .env    # adapter POSTGRES_PASSWORD, DATABASE_URL,
+                        # APP_SECRET_KEY, APP_BASE_URL, APP_ENV
+podman compose up -d --build          # postgres:16-alpine + app
+podman compose ps                     # les deux services doivent être sains
+curl -fsS "http://localhost:${APP_PORT:-8000}/health"   # {"status":"ok",...}
+```
+
+Le conteneur `app` applique `alembic upgrade head` automatiquement au démarrage
+(les migrations sont idempotentes). Logs et arrêt :
+`podman compose logs -f app`, `podman compose down` (les volumes survivent).
+
+### Variables `.env` (voir `.env.example`, exhaustif)
+
+| Variable | Rôle |
+|---|---|
+| `APP_ENV` | `test` \| `pre-production` \| `production` (masquage des docs en prod) |
+| `APP_BASE_URL` | URL publique (liens de vérification par courriel) |
+| `APP_PORT` | Port HTTP exposé sur l'hôte (rootless : ≥ 1024) |
+| `APP_SECRET_KEY` | Secret de signature CSRF — aléatoire et unique par environnement |
+| `POSTGRES_USER/PASSWORD/DB`, `DATABASE_URL` | Base PostgreSQL (`postgres:5432` en conteneurs) |
+| `SESSION_COOKIE_NAME`, `SESSION_TTL_SECONDS`, `AUTH_TOKEN_TTL_MINUTES` | Sessions et jetons de connexion |
+| `UPLOAD_DIR`, `MAX_UPLOAD_SIZE_MB` | Médias (icônes/bannières) |
+| `LOGIN_RATE_LIMIT_PER_MINUTE` | Tentatives de connexion / minute / (IP, adresse) ; `0` désactive |
+| `HELLOASSO_*` | Paiement (voir ci-dessous) |
+| `SMTP_*` | Envoi des liens de vérification (vide = journalisé dans les logs) |
+
+### HelloAsso Sandbox / Production
+
+`HELLOASSO_ENV` sélectionne l'API : `sandbox` → `https://sandbox.helloasso.com`
+(recette), `production` → `https://api.helloasso.com`. Les identifiants
+(`HELLOASSO_CLIENT_ID`, `_SECRET`, `_ORG_SLUG`) proviennent du back-office
+HelloAsso de l'organisation correspondante — ne jamais mélanger les paires
+sandbox/prod. `HELLOASSO_WEBHOOK_SECRET` (secret HMAC-SHA256 commun à saisir
+dans la configuration du webhook côté HelloAsso, URL `POST /webhooks/helloasso`)
+doit être défini partout où des paiements réels circulent. Laisser
+`CLIENT_ID`/`SECRET`/`ORG_SLUG` vides désactive le paiement (`/pay` répond 503).
+
+### Première connexion : le `super-admin`
+
+Le **tout premier utilisateur** qui se connecte (lien vérifié par courriel)
+devient automatiquement `super-admin` — verrou advisory PostgreSQL contre les
+courses si deux demandes arrivent simultanément ; les suivants sont `user`.
+En production, le premier compte doit donc être revendiqué par l'exploitant **avant**
+d'ouvrir l'instance au public : c'est le seul compte `super-admin` initial, et il
+gère ensuite les rôles depuis `/admin/users` (le dernier `super-admin` actif ne
+peut être ni rétrogradé ni désactivé).
+
+### Anti-brute-force & en-têtes de sécurité
+
+- `POST /auth/login` est limité par fenêtre glissante de 60 s, clé
+  `(IP client, adresse)` : au-delà de `LOGIN_RATE_LIMIT_PER_MINUTE` (défaut 10),
+  réponse `429` avec en-tête `Retry-After` (le contrôle s'exerce **après** la
+  vérification CSRF et **avant** tout envoi de courriel). L'IP est lue depuis
+  `X-Forwarded-For` si présent (proxy inverse), sinon la connexion directe.
+- Toutes les réponses portent `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`
+  et `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
+- Toutes les routes `POST` de l'application valident un jeton CSRF
+  (`validate_csrf` / `_check_csrf`), à l'exception unique de
+  `POST /webhooks/helloasso`, authentifiée par signature HMAC-SHA256
+  (server-to-server, sans session ni cookie).
+
 ## Convention
 
 Voir `HERMES_RULES.md` (code en anglais, commentaires/docstrings/UI en français,
