@@ -4,24 +4,21 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from event_in import __version__
+from event_in.channels.email import EmailChannel
 from event_in.config import Settings, get_settings
 from event_in.database import build_engine, build_session_factory, check_database
+from event_in.dependencies import get_current_user
+from event_in.models.user import User
+from event_in.routers import auth as auth_router
+from event_in.security import generate_csrf_pair, set_csrf_cookie
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
-
-
-async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
-    """Dépendance FastAPI : fournit une session asynchrone liée à la requête."""
-    session_factory = request.app.state.session_factory
-    async with session_factory() as session:
-        yield session
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -30,8 +27,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.settings = app_settings
         app.state.engine = build_engine(app_settings.database_url)
         app.state.session_factory = build_session_factory(app.state.engine)
+        app.state.channels = {"email": EmailChannel(app_settings)}
         yield
         await app.state.engine.dispose()
 
@@ -40,15 +39,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         lifespan=lifespan,
     )
+    app.include_router(auth_router.router)
 
     @app.get("/", response_class=HTMLResponse)
-    async def index(request: Request) -> HTMLResponse:
-        """Page d'accueil (espace réservé du Lot 0)."""
-        return templates.TemplateResponse(
+    async def index(
+        request: Request,
+        current_user: User | None = Depends(get_current_user),
+    ) -> HTMLResponse:
+        """Page d'accueil : état connecté (email + rôle) ou lien de connexion."""
+        user_email = None
+        if current_user is not None:
+            user_email = next(
+                (i.identifier for i in current_user.identities if i.channel == "email"),
+                None,
+            )
+        csrf_raw, csrf_token = generate_csrf_pair(app_settings.app_secret_key)
+        response = templates.TemplateResponse(
             request,
             "index.html",
-            {"app_name": app_settings.app_name, "app_env": app_settings.app_env},
+            {
+                "app_name": app_settings.app_name,
+                "app_env": app_settings.app_env,
+                "current_user": current_user,
+                "user_email": user_email,
+                "csrf_token": csrf_token,
+            },
         )
+        set_csrf_cookie(response, app_settings, csrf_raw)
+        return response
 
     @app.get("/health")
     async def health(request: Request) -> JSONResponse:

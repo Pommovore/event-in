@@ -15,6 +15,34 @@
         <span class="font-semibold text-slate-200">{{ app_env }}</span>.
       </p>
 
+      {% if current_user %}
+      <div class="rounded-lg border border-slate-800 bg-slate-900 p-4 text-sm space-y-3">
+        <p>
+          Connecté :
+          <span class="font-semibold text-slate-200">{{ user_email or 'identifiant inconnu' }}</span>
+          — rôle : <span class="font-semibold text-slate-200">{{ current_user.global_role }}</span>
+        </p>
+        <form method="post" action="/auth/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <button
+            type="submit"
+            class="rounded-md border border-slate-600 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800"
+          >
+            Se déconnecter
+          </button>
+        </form>
+      </div>
+      {% else %}
+      <p>
+        <a
+          href="/auth/login"
+          class="inline-block rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+        >
+          Se connecter
+        </a>
+      </p>
+      {% endif %}
+
       <div
         hx-get="/health"
         hx-trigger="load, every 30s"

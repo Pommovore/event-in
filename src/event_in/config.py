@@ -21,6 +21,22 @@ class Settings(BaseSettings):
     app_port: int = 8000
     database_url: str = "postgresql+asyncpg://event_in:***@localhost:5432/event_in"
 
+    # --- Authentification & sessions ---
+    app_base_url: str = "http://localhost:8000"
+    app_secret_key: str = "dev-secret-change-me"
+    session_cookie_name: str = "event_in_session"
+    session_ttl_seconds: int = 604800  # 7 jours
+    auth_token_ttl_minutes: int = 15
+
+    # --- SMTP (laisser SMTP_HOST vide en dev/test : le lien est journalisé) ---
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = True
+    smtp_from_email: str = "noreply@event-in.local"
+    smtp_from_name: str = "Event-In"
+
     @field_validator("database_url")
     @classmethod
     def _force_asyncpg_driver(cls, value: str) -> str:

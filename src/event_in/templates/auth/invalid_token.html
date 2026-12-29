@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lien invalide — {{ app_name }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center">
+    <main class="max-w-md w-full px-6 text-center space-y-6">
+      <h1 class="text-3xl font-bold tracking-tight text-red-400">Lien de connexion invalide</h1>
+      <p class="text-slate-400">
+        Ce lien a déjà été utilisé ou a expiré. Demandez un nouveau lien de connexion.
+      </p>
+      <p>
+        <a
+          href="/auth/login"
+          class="inline-block rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+        >
+          Demander un nouveau lien
+        </a>
+      </p>
+    </main>
+  </body>
+</html>
