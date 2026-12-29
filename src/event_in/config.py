@@ -1,6 +1,7 @@
 """Configuration de l'application, chargée depuis l'environnement."""
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -27,6 +28,10 @@ class Settings(BaseSettings):
     session_cookie_name: str = "event_in_session"
     session_ttl_seconds: int = 604800  # 7 jours
     auth_token_ttl_minutes: int = 15
+
+    # --- Médias (Lot 3) ---
+    upload_dir: Path = Path("/app/data/uploads")
+    max_upload_size_mb: int = 5
 
     # --- SMTP (laisser SMTP_HOST vide en dev/test : le lien est journalisé) ---
     smtp_host: str = ""

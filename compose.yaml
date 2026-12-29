@@ -35,6 +35,8 @@ services:
       APP_ENV: ${APP_ENV:-test}
     ports:
       - "${APP_PORT:-8000}:8000"
+    volumes:
+      - uploads:/app/data/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,3 +51,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:

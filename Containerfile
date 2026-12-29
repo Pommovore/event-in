@@ -37,6 +37,9 @@ COPY --from=builder --chown=10001:10001 /app/src /app/src
 COPY --from=builder --chown=10001:10001 /app/alembic.ini /app/alembic.ini
 COPY --from=builder --chown=10001:10001 /app/migrations /app/migrations
 
+# Répertoire des médias (icônes, bannières) : writable pour le volume nommé rootless.
+RUN mkdir -p /app/data/uploads && chown -R 10001:10001 /app/data
+
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
