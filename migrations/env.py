@@ -8,15 +8,15 @@ from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from event_in.config import get_settings
+from event_in.models import Base
 
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Pas encore de modèles ORM à introspecter (Lot 0) : autogeneration désactivée
-# tant qu'`target_metadata` vaut None.
-target_metadata = None
+# Métadonnées ORM : permettent `alembic revision --autogenerate` dans les lots suivants.
+target_metadata = Base.metadata
 
 
 def _database_url() -> str:
