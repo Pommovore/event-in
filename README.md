@@ -124,6 +124,27 @@ Le conteneur `app` applique `alembic upgrade head` automatiquement au démarrage
   `inscrits-{slug}.csv`, colonnes fixes + une colonne par champ du formulaire,
   cellules `= + - @ tab CR` neutralisées (apostrophe anti-injection CSV).
 
+## Paiement HelloAsso (Lot 5)
+
+- Table `payments` : `provider` (`helloasso`), `helloasso_checkout_id` (index),
+  `helloasso_order_id`/`helloasso_payment_id` (UNIQUE), `amount_cents` (CHECK ≥ 0),
+  statut ENUM `initiated|authorized|refunded|failed`, `raw_payload` JSONB.
+- Client API v5 (`payments/helloasso.py`) : OAuth2 `client_credentials` avec cache
+  mémoire du jeton, création/lecture de `checkout-intents`. Sans
+  `HELLOASSO_CLIENT_ID`/`_SECRET`/`_ORG_SLUG`, `/pay` répond 503.
+- `POST /events/{slug}/pay` (CSRF) : crée l'intention du reste dû
+  (`amount_due_cents - amount_paid_cents`), enregistre `Payment(initiated)` et
+  redirige 303 vers `checkoutUrl`. Pages `payment/return` (vérification de secours
+  via `get_checkout_intent`), `payment/back`, `payment/error`.
+- Webhook S2S `POST /webhooks/helloasso` : HMAC-SHA256 du corps brut contre
+  `HELLOASSO_WEBHOOK_SECRET` (401 si invalide/absent quand le secret est défini),
+  idempotence sur `helloasso_payment_id`, recalcul de `amount_paid_cents`
+  (somme des paiements `authorized`), auto-validation : solde atteint ->
+  `confirmed` (ou `pending_validation` si `manual_validation_only`) + rôle
+  `attendee` si aucun rôle ; jamais de confirmation d'une inscription `rejected`.
+- Config : `HELLOASSO_ENV` (`sandbox`/`production`), `HELLOASSO_CLIENT_ID`,
+  `HELLOASSO_CLIENT_SECRET`, `HELLOASSO_ORG_SLUG`, `HELLOASSO_WEBHOOK_SECRET`.
+
 ## Convention
 
 Voir `HERMES_RULES.md` (code en anglais, commentaires/docstrings/UI en français,
