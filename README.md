@@ -99,6 +99,31 @@ Le conteneur `app` applique `alembic upgrade head` automatiquement au démarrage
 - `GET /events/{slug}` applique la décoration (variables CSS `--event-primary`,
   `--event-bg`, `--event-text`), logo/bannière et l'aperçu du formulaire dynamique.
 
+## Inscriptions, invitations & export CSV (Lot 4)
+
+- Table `registrations` (unique par `(event_id, user_id)`) : statuts `invited`,
+  `pending_payment`, `pending_validation`, `confirmed`, `rejected`, `cancelled` ;
+  montants en centimes (`amount_due_cents`/`amount_paid_cents`), réponses au
+  formulaire en JSONB, décideur `decided_by`.
+- Une inscription (même `invited`) donne accès à un événement privé et l'ajoute
+  à « Mes événements ».
+- `POST /admin/events/{id}/invite` (`require_event_admin`) : email inconnu ->
+  pré-création `User`+`UserIdentity` non vérifiée, rôles `invited-<statut>` et
+  lien magique ; utilisateur vérifié -> rôles `<statut>` directs. Le montant
+  (EUR -> centimes) est fixé sur l'inscription et prime sur les paliers.
+- `POST /events/{slug}/register` : formulaire dynamique (paliers + champs
+  `form_schema`, réponses validées : requis, nombre, email, options du select,
+  date). Gratuit -> `confirmed` (ou `pending_validation` si
+  `manual_validation_only`) + rôle `attendee` si aucun rôle ; payant ->
+  `pending_payment` (HelloAsso au Lot 5).
+- `/admin/events/{id}/registrations` : liste (email, rôles cumulés, statut,
+  montants, réponses), décisions `confirmed`/`rejected` (avec `decided_by`),
+  attribution/retrait de rôles. Nommer un co-`event-admin` exige une inscription
+  `confirmed` (400 sinon).
+- `GET /admin/events/{id}/export.csv` : UTF-8 avec BOM, `Content-Disposition`
+  `inscrits-{slug}.csv`, colonnes fixes + une colonne par champ du formulaire,
+  cellules `= + - @ tab CR` neutralisées (apostrophe anti-injection CSV).
+
 ## Convention
 
 Voir `HERMES_RULES.md` (code en anglais, commentaires/docstrings/UI en français,
