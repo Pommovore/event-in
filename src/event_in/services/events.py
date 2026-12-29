@@ -68,13 +68,16 @@ async def can_view_event(session: AsyncSession, user: User | None, event: Event)
     if event.status == "published":
         if event.visibility == "public":
             return True
-        # Événement privé : administrateurs ou membres de l'événement (invités inclus).
-        if user is None or not is_platform_admin(user):
-            if user is None:
-                return False
-            roles = await get_user_event_roles(session, user.id, event.id)
-            return len(roles) > 0
-        return True
+        # Événement privé : administrateurs, membres de l'événement (invités inclus)
+        # ou participants inscrits (Lot 4).
+        if user is None:
+            return False
+        if is_platform_admin(user):
+            return True
+        roles = await get_user_event_roles(session, user.id, event.id)
+        if roles:
+            return True
+        return await has_registration(session, user.id, event.id)
 
     # pending_approval / rejected / archived : créateur, administrateurs, event-admin.
     if user is None:
@@ -83,6 +86,20 @@ async def can_view_event(session: AsyncSession, user: User | None, event: Event)
         return True
     roles = await get_user_event_roles(session, user.id, event.id)
     return "event-admin" in roles
+
+
+async def has_registration(session: AsyncSession, user_id: uuid.UUID, event_id: uuid.UUID) -> bool:
+    """L'utilisateur a-t-il une inscription (y compris `invited`) sur cet événement ?"""
+    from event_in.models.registrations import Registration
+
+    count = (
+        await session.execute(
+            select(func.count())
+            .select_from(Registration)
+            .where(Registration.user_id == user_id, Registration.event_id == event_id)
+        )
+    ).scalar_one()
+    return count > 0
 
 
 async def assign_event_role(
