@@ -92,7 +92,7 @@ async def db_session(database_url: str) -> AsyncIterator[AsyncSession]:
             await connection.execute(
                 text(
                     "TRUNCATE users, user_identities, auth_tokens, sessions, "
-                    "events, event_pricing_tiers, event_user_roles, registrations CASCADE"
+                    "events, event_pricing_tiers, event_user_roles, registrations, payments CASCADE"
                 )
             )
         await engine.dispose()
