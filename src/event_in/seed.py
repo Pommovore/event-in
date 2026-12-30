@@ -17,7 +17,7 @@ import unicodedata
 import uuid as uuid_module
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from event_in.config import get_settings
@@ -28,6 +28,21 @@ from event_in.models.registrations import Registration
 from event_in.models.user import User, UserIdentity
 
 SEED_EMAIL_DOMAIN = "@seed.event-in.local"
+
+# Utilisateur dédié de recette : identité non vérifiée à la pré-création, pour
+# tester la bascule `invited-attendee` -> `attendee` lors de sa connexion par lien magique.
+JACQUES_EMAIL = "jchodorowski@yahoo.fr"
+JACQUES_DISPLAY_NAME = "Jacques Chodorowski"
+# Rôles de Jacques sur les 7 premiers événements seed (index d'événement -> rôle).
+JACQUES_EVENT_ROLES = [
+    "event-admin",  # 1er (privé, créateur) -> « Mes événements privés »
+    "event-admin",  # 2e (public)
+    "crew",
+    "volunteer",
+    "attendee",
+    "attendee",
+    "invited-attendee",  # 7e : invitation en attente de bascule
+]
 
 # Tailles d'inscrits imposées : du plus petit (6) au plus grand (200) pour 10 événements.
 DEFAULT_SIZES = [6, 12, 18, 25, 40, 55, 80, 110, 150, 200]
@@ -316,6 +331,18 @@ def _build_plan(users: int, events: int, rng_seed: int) -> dict:
             {"email": email, "display_name": f"{first} {last}", "verified_at": verified_at}
         )
 
+    # Utilisateur dédié de recette (en plus des générés) : identité non vérifiée,
+    # rôle `user` forcé ; s'il existe déjà en base, il est réutilisé sans écrasement.
+    user_plan.append(
+        {
+            "email": JACQUES_EMAIL,
+            "display_name": JACQUES_DISPLAY_NAME,
+            "verified_at": None,
+            "force_role": "user",
+        }
+    )
+    jacques_index = len(user_plan) - 1
+
     if events == len(DEFAULT_SIZES):
         sizes = list(DEFAULT_SIZES)
     else:
@@ -334,7 +361,9 @@ def _build_plan(users: int, events: int, rng_seed: int) -> dict:
                 "description": rng.choice(EVENT_DESCRIPTIONS),
                 "starts_at": starts,
                 "ends_at": starts + timedelta(hours=rng.choice([2, 3, 6])),
-                "visibility": "public" if index < public_count else "private",
+                # Le 1er événement est privé (Jacques y est organisateur) ; on
+                # conserve 7 publics / 3 privés pour 10 événements.
+                "visibility": "private" if index == 0 or index >= public_count + 1 else "public",
                 "manual_validation_only": rng.random() < 0.25,
                 "form_schema": FORM_SCHEMAS[index % len(FORM_SCHEMAS)],
                 "theme_config": THEMES[index % len(THEMES)],
@@ -345,9 +374,14 @@ def _build_plan(users: int, events: int, rng_seed: int) -> dict:
 
     # Inscriptions : tirages faits pour CHAQUE couple événement/inscrit du plan,
     # même si le couple existe déjà en base (le plan reste identique d'une exécution à l'autre).
+    # Jacques est exclu des tirages aléatoires : ses inscriptions sont explicites (ci-dessous)
+    # et occupent une place dans la taille de l'événement (les tailles restent 6..200).
     registration_plan = []
+    attendee_pool = len(user_plan) - 1
+    jacques_events = min(len(JACQUES_EVENT_ROLES), events)
     for event_index, spec in enumerate(event_plan):
-        attendee_indexes = rng.sample(range(len(user_plan)), min(spec["size"], len(user_plan)))
+        sample_size = spec["size"] - 1 if event_index < jacques_events else spec["size"]
+        attendee_indexes = rng.sample(range(attendee_pool), min(sample_size, attendee_pool))
         for attendee_index in attendee_indexes:
             status = _pick_status(rng)
             tier_index = rng.randrange(len(spec["tier_set"])) if spec["tier_set"] else None
@@ -376,7 +410,35 @@ def _build_plan(users: int, events: int, rng_seed: int) -> dict:
                     "answers": answers,
                 }
             )
-    return {"users": user_plan, "events": event_plan, "registrations": registration_plan}
+
+    # Jacques : inscriptions explicites sur les 7 premiers événements, rôles fixes
+    # (cf. JACQUES_EVENT_ROLES) ; invité sur le 7e pour tester la bascule à la connexion.
+    for event_index, fixed_role in enumerate(JACQUES_EVENT_ROLES[:events]):
+        spec = event_plan[event_index]
+        answers = {
+            field["key"]: _answer_for(field, rng, JACQUES_EMAIL, JACQUES_DISPLAY_NAME)
+            for field in spec["form_schema"]
+        }
+        registration_plan.append(
+            {
+                "event_index": event_index,
+                "attendee_index": jacques_index,
+                "status": "invited" if fixed_role == "invited-attendee" else "confirmed",
+                "fixed_role": fixed_role,
+                "tier_index": 0,
+                "paid_roll": 0.1,
+                "downgrade_roll": 0.0,
+                "role_roll": 0.0,
+                "decided_roll": 0.0,
+                "answers": answers,
+            }
+        )
+    return {
+        "users": user_plan,
+        "events": event_plan,
+        "registrations": registration_plan,
+        "jacques_index": jacques_index,
+    }
 
 
 async def run_seed(
@@ -388,7 +450,12 @@ async def run_seed(
 ) -> dict[str, int]:
     """Applique le plan déterministe en sautant l'existant (idempotent) ; retourne les stats."""
     plan = _build_plan(users, events, rng_seed)
+    jacques_index = plan["jacques_index"]
     stats: dict[str, int] = {}
+
+    def creator_index(event_index: int) -> int:
+        """Créateur d'un événement seed : Jacques sur le 1er (privé), plan fixe sinon."""
+        return jacques_index if event_index == 0 else (event_index * 37) % users
 
     async with session_factory() as session:
         # --- Utilisateurs -------------------------------------------------------
@@ -397,7 +464,10 @@ async def run_seed(
                 await session.execute(
                     select(UserIdentity.identifier, UserIdentity.user_id).where(
                         UserIdentity.channel == "email",
-                        UserIdentity.identifier.like(f"%{SEED_EMAIL_DOMAIN}"),
+                        or_(
+                            UserIdentity.identifier.like(f"%{SEED_EMAIL_DOMAIN}"),
+                            UserIdentity.identifier == JACQUES_EMAIL,
+                        ),
                     )
                 )
             ).all()
@@ -416,11 +486,15 @@ async def run_seed(
                 user_ids.append(existing_by_email[entry["email"]])
                 continue
             user_id = uuid_module.uuid4()
-            role = "user"
-            if not has_super_admin and index == 0:
-                role = "super-admin"  # premier utilisateur d'une base vide
-            elif index % 33 == 5:
-                role = "admin"  # quelques administrateurs, majorité de `user`
+            forced_role = entry.get("force_role")
+            if forced_role:
+                role = forced_role  # utilisateur dédié (Jacques) : rôle fixe, jamais admin
+            else:
+                role = "user"
+                if not has_super_admin and index == 0:
+                    role = "super-admin"  # premier utilisateur d'une base vide
+                elif index % 33 == 5:
+                    role = "admin"  # quelques administrateurs, majorité de `user`
             new_users.append(
                 {"id": user_id, "global_role": role, "display_name": entry["display_name"]}
             )
@@ -463,7 +537,7 @@ async def run_seed(
                     "ends_at": spec["ends_at"],
                     "visibility": spec["visibility"],
                     "status": "published",
-                    "created_by": user_ids[(index * 37) % len(user_ids)],
+                    "created_by": user_ids[creator_index(index)],
                     "approved_by": user_ids[(index * 37 + 1) % len(user_ids)],
                     "manual_validation_only": spec["manual_validation_only"],
                     "form_schema": spec["form_schema"],
@@ -584,8 +658,19 @@ async def run_seed(
                         "raw_payload": {"seed": True, "state": "Authorized"},
                     }
                 )
-            # Rôles : confirmé -> attendee (parfois crew/volunteer), invité -> invited-*.
-            if status == "confirmed":
+            # Rôles : rôle fixe imposé (Jacques), sinon confirmé -> attendee (parfois
+            # crew/volunteer), invité -> invited-*.
+            fixed_role = entry.get("fixed_role")
+            if fixed_role:
+                new_roles.append(
+                    {
+                        "event_id": event_id,
+                        "user_id": attendee,
+                        "role": fixed_role,
+                        "assigned_by": None,
+                    }
+                )
+            elif status == "confirmed":
                 role = "attendee"
                 if entry["role_roll"] > 0.95:
                     role = "volunteer"
@@ -618,7 +703,7 @@ async def run_seed(
         creator_roles: list[dict] = []
         for index, spec in enumerate(plan["events"]):
             event_id = event_ids_by_slug[spec["slug"]]
-            creator = user_ids[(index * 37) % len(user_ids)]
+            creator = user_ids[creator_index(index)]
             key = (event_id, creator, "event-admin")
             if key not in existing_role_keys:
                 existing_role_keys.add(key)
