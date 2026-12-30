@@ -350,6 +350,34 @@ async def test_pay_and_payment_status_json(client, db_session) -> None:
     assert status["amount_paid_cents"] == 1500
 
 
+async def test_pay_json_returns_502_when_helloasso_unreachable(client, db_session) -> None:
+    """`POST /api/v1/events/{slug}/pay` avec HelloAsso injoignable -> 502 propre (pas de 500)."""
+    from event_in.models.events import EventPricingTier
+
+    root = await verify_user(client, db_session, "root@example.com", "super-admin")
+    event = await make_event(db_session, root.id, "pay-502")
+    tier = EventPricingTier(event_id=event.id, name="Plein", price_cents=1500)
+    db_session.add(tier)
+    await db_session.commit()
+
+    await api_user(client, db_session, "bob@example.com", "user")
+    csrf = await api_csrf(client)
+    resp = await client.post(
+        "/api/v1/events/pay-502/register",
+        json={"pricing_tier_id": str(tier.id), "answers": {}},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert resp.status_code == 200
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("No address associated with hostname", request=request)
+
+    client.app.state.http_transport = httpx.MockTransport(refuse)
+    resp = await client.post("/api/v1/events/pay-502/pay", headers={"X-CSRF-Token": csrf})
+    assert resp.status_code == 502
+    assert "HelloAsso" in resp.json()["detail"]
+
+
 async def test_pay_not_configured_is_503(client, db_session) -> None:
     """Sans identifiants HelloAsso, `/pay` répond 503."""
     root = await verify_user(client, db_session, "root@example.com", "super-admin")

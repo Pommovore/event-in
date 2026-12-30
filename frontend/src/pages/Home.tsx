@@ -17,16 +17,21 @@ const EVENT_SYMBOLS: Record<string, { glyph: string; label: string }> = {
 const NO_ROLE_SYMBOL = { glyph: '∅', label: 'Non inscrit' };
 const ROLE_PRIORITY = ['event-admin', 'crew', 'volunteer', 'attendee'];
 
-function symbolFor(roles: string[]) {
+function symbolFor(roles: string[], registrationStatus: string | null) {
   const base = roles.map((role) => role.replace(/^invited-/, ''));
   for (const role of ROLE_PRIORITY) {
     if (base.includes(role)) return { ...EVENT_SYMBOLS[role], mine: true };
+  }
+  // Inscription active sans rôle (ex. paiement en attente avant confirmation) :
+  // rôle effectif « participant » (♟) plutôt que ∅.
+  if (registrationStatus && !['rejected', 'cancelled'].includes(registrationStatus)) {
+    return { ...EVENT_SYMBOLS.attendee, mine: true };
   }
   return { ...NO_ROLE_SYMBOL, mine: false };
 }
 
 function EventCard({ event }: { event: EventOut }) {
-  const symbol = symbolFor(event.my_roles ?? []);
+  const symbol = symbolFor(event.my_roles ?? [], event.my_registration_status);
   // Paiement en attente avec un rôle : forme du rôle mais couleur du médaillon « attention ».
   const warn = event.my_registration_status === 'pending_payment' && symbol.mine;
   const tone = warn ? 'ei-symbol-warn' : symbol.mine ? 'ei-symbol-mine' : 'ei-symbol-public';

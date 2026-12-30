@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import httpx
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -32,6 +33,20 @@ def _build_client(request: Request) -> HelloAssoClient:
         )
     except HelloAssoNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+def _helloasso_unavailable(exc: Exception) -> HTTPException:
+    """502 propre quand l'API HelloAsso est injoignable ou en erreur (plutôt qu'un 500).
+
+    L'appelant chaîne la cause : `raise _helloasso_unavailable(exc) from exc`.
+    """
+    return HTTPException(
+        status_code=502,
+        detail=(
+            "Le service de paiement HelloAsso est momentanément indisponible. "
+            "Réessayez dans quelques instants."
+        ),
+    )
 
 
 async def _payable_context(
@@ -76,18 +91,21 @@ async def pay(
     client = _build_client(request)
 
     base = settings.app_base_url.rstrip("/")
-    intent = await client.create_checkout_intent(
-        remaining,
-        back_url=f"{base}/events/{event.slug}/payment/back",
-        error_url=f"{base}/events/{event.slug}/payment/error",
-        return_url=f"{base}/events/{event.slug}/payment/return",
-        metadata={
-            "registration_id": str(registration.id),
-            "event_id": str(event.id),
-            "user_id": str(user.id),
-        },
-        thread_name=f"Inscription — {event.title}",
-    )
+    try:
+        intent = await client.create_checkout_intent(
+            remaining,
+            back_url=f"{base}/events/{event.slug}/payment/back",
+            error_url=f"{base}/events/{event.slug}/payment/error",
+            return_url=f"{base}/events/{event.slug}/payment/return",
+            metadata={
+                "registration_id": str(registration.id),
+                "event_id": str(event.id),
+                "user_id": str(user.id),
+            },
+            thread_name=f"Inscription — {event.title}",
+        )
+    except (HelloAssoError, httpx.HTTPError) as exc:
+        raise _helloasso_unavailable(exc) from exc
 
     payment = Payment(
         registration_id=registration.id,
@@ -124,8 +142,8 @@ async def payment_return(
     if checkoutIntentId and settings.helloasso_configured:
         try:
             intent = await _build_client(request).get_checkout_intent(checkoutIntentId)
-        except HelloAssoError:
-            intent = {}
+        except (HelloAssoError, httpx.HTTPError) as exc:
+            raise _helloasso_unavailable(exc) from exc
         state = str(intent.get("state", ""))
         if state in ("Paid", "Authorized"):
             payment = await payments_service.find_payment_by_checkout(session, checkoutIntentId)

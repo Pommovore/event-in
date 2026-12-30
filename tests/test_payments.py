@@ -8,6 +8,7 @@ import httpx
 from sqlalchemy import select
 
 from conftest import extract_csrf
+from event_in.config import Settings
 from event_in.models.events import EventPricingTier, EventUserRole
 from event_in.models.payments import Payment
 from event_in.models.registrations import Registration
@@ -134,6 +135,31 @@ async def test_pay_creates_payment_and_redirects(client, db_session) -> None:
     assert payment.status == "initiated"
     assert payment.amount_cents == 1500
     assert payment.helloasso_checkout_id == CHECKOUT_ID
+
+
+def test_helloasso_sandbox_base_url_is_official() -> None:
+    """Sandbox officiel : `api.helloasso-sandbox.com` (l'autre n'existe pas en DNS)."""
+    assert (
+        Settings(_env_file=None, helloasso_env="sandbox").helloasso_base_url
+        == "https://api.helloasso-sandbox.com"
+    )
+    assert (
+        Settings(_env_file=None, helloasso_env="production").helloasso_base_url
+        == "https://api.helloasso.com"
+    )
+
+
+async def test_pay_returns_502_when_helloasso_unreachable(client, db_session) -> None:
+    """HelloAsso injoignable (DNS/connexion) -> 502 propre et message clair, pas de 500."""
+    await _setup_pending_payment(client, db_session)
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("No address associated with hostname", request=request)
+
+    client.app.state.http_transport = httpx.MockTransport(refuse)
+    resp = await _pay(client)
+    assert resp.status_code == 502
+    assert "HelloAsso" in resp.text
 
 
 async def test_pay_unconfigured_returns_503(client, db_session) -> None:

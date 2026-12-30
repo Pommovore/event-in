@@ -1,5 +1,6 @@
 """API JSON v1 — événements, inscriptions et paiement HelloAsso."""
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +14,11 @@ from event_in.models.user import User
 from event_in.payments.helloasso import HelloAssoError
 from event_in.routers.api_v1.deps import check_csrf
 from event_in.routers.events import _unique_slug
-from event_in.routers.payments import _build_client, _payable_context
+from event_in.routers.payments import (
+    _build_client,
+    _helloasso_unavailable,
+    _payable_context,
+)
 from event_in.schemas.events import (
     EventCreateRequest,
     EventDetailOut,
@@ -355,18 +360,21 @@ async def pay(
     settings = request.app.state.settings
 
     base = settings.app_base_url.rstrip("/")
-    intent = await client.create_checkout_intent(
-        remaining,
-        back_url=f"{base}/events/{event.slug}/payment/back",
-        error_url=f"{base}/events/{event.slug}/payment/error",
-        return_url=f"{base}/events/{event.slug}/payment/return",
-        metadata={
-            "registration_id": str(registration.id),
-            "event_id": str(event.id),
-            "user_id": str(user.id),
-        },
-        thread_name=f"Inscription — {event.title}",
-    )
+    try:
+        intent = await client.create_checkout_intent(
+            remaining,
+            back_url=f"{base}/events/{event.slug}/payment/back",
+            error_url=f"{base}/events/{event.slug}/payment/error",
+            return_url=f"{base}/events/{event.slug}/payment/return",
+            metadata={
+                "registration_id": str(registration.id),
+                "event_id": str(event.id),
+                "user_id": str(user.id),
+            },
+            thread_name=f"Inscription — {event.title}",
+        )
+    except (HelloAssoError, httpx.HTTPError) as exc:
+        raise _helloasso_unavailable(exc) from exc
 
     checkout_id = str(intent.get("checkoutIntentId", ""))
     session.add(
@@ -416,8 +424,8 @@ async def payment_status(
     if checkout_intent_id and settings.helloasso_configured:
         try:
             intent = await _build_client(request).get_checkout_intent(checkout_intent_id)
-        except HelloAssoError:
-            intent = {}
+        except (HelloAssoError, httpx.HTTPError) as exc:
+            raise _helloasso_unavailable(exc) from exc
         state = str(intent.get("state", ""))
         payment = await payments_service.find_payment_by_checkout(session, checkout_intent_id)
         payment_status_value = payment.status if payment is not None else None

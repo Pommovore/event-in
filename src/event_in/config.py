@@ -48,7 +48,7 @@ class Settings(BaseSettings):
         """URL de base de l'API HelloAsso selon l'environnement choisi."""
         if self.helloasso_env == "production":
             return "https://api.helloasso.com"
-        return "https://sandbox.helloasso.com"
+        return "https://api.helloasso-sandbox.com"
 
     @property
     def helloasso_configured(self) -> bool:
