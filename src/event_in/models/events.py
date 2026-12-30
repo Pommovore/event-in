@@ -31,6 +31,10 @@ EVENT_ROLES = (
     "invited-attendee",
     "invited-crew",
     "invited-volunteer",
+    "wait-for-event-admin",
+    "wait-for-attendee",
+    "wait-for-crew",
+    "wait-for-volunteer",
 )
 
 

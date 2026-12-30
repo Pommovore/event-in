@@ -201,6 +201,12 @@ async def create_event(
 
     if events_service.is_platform_admin(user):
         await events_service.assign_event_role(session, event.id, user.id, "event-admin", user.id)
+    else:
+        # Proposition en attente : le créateur porte `wait-for-event-admin`
+        # (visibilité + bascule en `event-admin` à l'approbation, jamais avant).
+        await events_service.assign_event_role(
+            session, event.id, user.id, "wait-for-event-admin", user.id
+        )
 
     # Paliers : `pricing_tiers` (0, 1 ou plusieurs) prime ; à défaut, l'ancien champ
     # unitaire `tier_name` est rétro-traduit en palier unique. Liste vide -> gratuit.

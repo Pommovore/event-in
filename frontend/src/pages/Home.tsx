@@ -8,7 +8,8 @@ import { formatRoleLabel } from '../i18n';
 import { dateTime, ErrorBox, EventStatusBadge, errorMessage } from '../ui';
 
 // Signalétique « jeu d'échecs » : priorité event-admin > crew > volunteer > attendee
-// (les rôles `invited-<statut>` sont mappés sur leur rôle de base) ; sans rôle = non inscrit.
+// (les rôles `invited-<statut>` et `wait-for-<statut>` sont mappés sur leur rôle
+// de base) ; sans rôle = non inscrit.
 const EVENT_SYMBOLS: Record<string, { glyph: string; label: string }> = {
   'event-admin': { glyph: '♚', label: formatRoleLabel('event-admin') },
   crew: { glyph: '♛', label: formatRoleLabel('crew') },
@@ -19,7 +20,7 @@ const NO_ROLE_SYMBOL = { glyph: '∅', label: 'Non inscrit' };
 const ROLE_PRIORITY = ['event-admin', 'crew', 'volunteer', 'attendee'];
 
 function symbolFor(roles: string[], registrationStatus: string | null) {
-  const base = roles.map((role) => role.replace(/^invited-/, ''));
+  const base = roles.map((role) => role.replace(/^(?:invited|wait-for)-/, ''));
   for (const role of ROLE_PRIORITY) {
     if (base.includes(role)) return { ...EVENT_SYMBOLS[role], mine: true };
   }
@@ -32,13 +33,18 @@ function symbolFor(roles: string[], registrationStatus: string | null) {
 }
 
 // Couleur du médaillon selon l'état de l'utilisateur sur l'événement :
-// ∅ = non inscrit ; doré = paiement en attente ; orange = invité ; rouge = refusé ;
+// ∅ = non inscrit ; doré = paiement en attente ; rouge = proposition en attente
+// d'approbation (`wait-for-*`) ; orange = invité ; rouge = refusé ;
 // vert = participation validée (confirmé ou rôle actif).
 function toneFor(roles: string[], registrationStatus: string | null, mine: boolean): string {
   if (!mine) return 'ei-symbol-public';
   if (registrationStatus === 'pending_payment') return 'ei-symbol-warn';
   const hasInvitedRole = roles.some((role) => role.startsWith('invited-'));
-  const hasActiveRole = roles.some((role) => !role.startsWith('invited-'));
+  const hasWaitForRole = roles.some((role) => role.startsWith('wait-for-'));
+  const hasActiveRole = roles.some(
+    (role) => !role.startsWith('invited-') && !role.startsWith('wait-for-'),
+  );
+  if (hasWaitForRole && !hasActiveRole) return 'ei-symbol-wait-for';
   if (registrationStatus === 'invited' || (hasInvitedRole && !hasActiveRole)) {
     return 'ei-symbol-invited';
   }

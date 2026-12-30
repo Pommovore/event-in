@@ -227,6 +227,9 @@ async def approve(
 
     event.status = "published"
     event.approved_by = admin.id
+    # Les rôles `wait-for-*` de l'événement deviennent les rôles définitifs
+    # (`wait-for-event-admin` -> `event-admin`, sans doublon si déjà présent).
+    await events_service.convert_wait_for_roles_for_event(session, event.id)
     await events_service.assign_event_role(
         session, event.id, event.created_by, "event-admin", admin.id
     )

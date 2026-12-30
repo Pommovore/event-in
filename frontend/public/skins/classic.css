@@ -97,6 +97,8 @@ body {
 .ei-symbol-invited { color: #ea580c; }
 .ei-symbol-rejected { color: #ef4444; }
 .ei-symbol-public { color: #ffffff; text-shadow: 0 0 3px rgba(15, 23, 42, 0.75); }
+/* Proposition en attente d'approbation (rôles `wait-for-*` seuls). */
+.ei-symbol-wait-for { color: #ef4444; }
 /* Inscription en attente de paiement : couleur du médaillon `.ei-badge-warn`. */
 .ei-symbol-warn { color: #6b4d0b; }
 

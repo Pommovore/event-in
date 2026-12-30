@@ -141,6 +141,12 @@ async def new_submit(
     if is_admin:
         # Le créateur administrateur devient event-admin de son événement.
         await events_service.assign_event_role(session, event.id, user.id, "event-admin", user.id)
+    else:
+        # Proposition en attente : le créateur porte `wait-for-event-admin`
+        # (visibilité + bascule en `event-admin` à l'approbation, jamais avant).
+        await events_service.assign_event_role(
+            session, event.id, user.id, "wait-for-event-admin", user.id
+        )
 
     tier_name = tier_name.strip()
     if tier_name:

@@ -13,6 +13,9 @@ from event_in.models.user import User
 # Rôles globaux qui administrant l'application (RBAC applicatif).
 ADMIN_GLOBAL_ROLES = ("super-admin", "admin")
 
+# Préfixe des rôles « proposition en attente d'approbation » (`wait-for-<statut>`).
+WAIT_FOR_PREFIX = "wait-for-"
+
 
 async def get_user_event_roles(
     session: AsyncSession, user_id: uuid.UUID, event_id: uuid.UUID
@@ -42,8 +45,8 @@ async def is_event_admin(session: AsyncSession, user: User | None, event: Event)
     """Droits d'administrateur de CET événement.
 
     Vrai uniquement pour `super-admin`, `admin` (global) ou le rôle strict
-    `event-admin` sur l'événement — jamais pour `invited-event-admin`, `crew`,
-    `volunteer` ou `attendee`.
+    `event-admin` sur l'événement — jamais pour `invited-event-admin`,
+    `wait-for-event-admin`, `crew`, `volunteer` ou `attendee`.
     """
     if is_platform_admin(user):
         return True
@@ -79,13 +82,14 @@ async def can_view_event(session: AsyncSession, user: User | None, event: Event)
             return True
         return await has_registration(session, user.id, event.id)
 
-    # pending_approval / rejected / archived : créateur, administrateurs, event-admin.
+    # pending_approval / rejected / archived : créateur, administrateurs,
+    # event-admin (confirmé ou en attente d'approbation via `wait-for-event-admin`).
     if user is None:
         return False
     if is_platform_admin(user) or event.created_by == user.id:
         return True
     roles = await get_user_event_roles(session, user.id, event.id)
-    return "event-admin" in roles
+    return "event-admin" in roles or "wait-for-event-admin" in roles
 
 
 async def has_registration(session: AsyncSession, user_id: uuid.UUID, event_id: uuid.UUID) -> bool:
@@ -168,6 +172,51 @@ async def convert_invited_roles_for_user(session: AsyncSession, user_id: uuid.UU
             )
             current.add((invited.event_id, base_role))
         await session.delete(invited)
+
+
+async def convert_wait_for_roles_for_event(session: AsyncSession, event_id: uuid.UUID) -> None:
+    """Convertit les rôles `wait-for-<statut>` d'un événement en `<statut>` à l'approbation.
+
+    Appelé quand un `admin`/`super-admin` approuve un événement proposé :
+    chaque rôle en attente devient le rôle définitif, en sautant l'ajout si
+    le rôle définitif existe déjà (le rôle `wait-for-` est alors simplement retiré).
+    """
+    rows = (
+        (
+            await session.execute(
+                select(EventUserRole).where(
+                    EventUserRole.event_id == event_id,
+                    cast(EventUserRole.role, _String).like(f"{WAIT_FOR_PREFIX}%"),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not rows:
+        return
+
+    current = {
+        (r.user_id, r.role)
+        for r in (
+            await session.execute(select(EventUserRole).where(EventUserRole.event_id == event_id))
+        )
+        .scalars()
+        .all()
+    }
+    for pending in rows:
+        base_role = pending.role.removeprefix(WAIT_FOR_PREFIX)
+        if (pending.user_id, base_role) not in current:
+            session.add(
+                EventUserRole(
+                    event_id=event_id,
+                    user_id=pending.user_id,
+                    role=base_role,
+                    assigned_by=pending.assigned_by,
+                )
+            )
+            current.add((pending.user_id, base_role))
+        await session.delete(pending)
 
 
 def slugify(title: str) -> str:

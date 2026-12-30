@@ -213,7 +213,7 @@ export default function EventDetailPage() {
         )}
       </div>
 
-      {user ? (
+      {event.status === 'pending_approval' ? null : user ? (
         <form className="ei-card" onSubmit={submitRegistration}>
           <h3 className="ei-card-title">
             <Ticket size={17} style={{ verticalAlign: '-3px' }} />{' '}

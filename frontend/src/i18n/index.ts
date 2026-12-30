@@ -11,12 +11,15 @@ export const dictionaries: Record<string, RoleLabels> = {
 export const defaultLocale = 'fr';
 
 const INVITED_PATTERN = /^invited-(.+)$/;
+const WAIT_FOR_PATTERN = /^wait-for-(.+)$/;
 
 /**
  * Retourne le libellé français d'un rôle (d'événement ou global).
  *
  * - `invited-<statut>` devient `Invité (<libellé du statut>)`,
  *   ex. `invited-attendee` -> `Invité (Participant)`.
+ * - `wait-for-<statut>` devient `En attente d'approbation (<libellé du statut>)`,
+ *   ex. `wait-for-event-admin` -> `En attente d'approbation (Administrateur d'événement)`.
  * - Un rôle inconnu est retourné tel quel (fallback).
  *
  * N'affecte que l'affichage : les identifiants anglais restent utilisés
@@ -27,6 +30,10 @@ export function formatRoleLabel(role: string, locale: string = defaultLocale): s
   const invited = INVITED_PATTERN.exec(role);
   if (invited) {
     return `Invité (${formatRoleLabel(invited[1], locale)})`;
+  }
+  const waitFor = WAIT_FOR_PATTERN.exec(role);
+  if (waitFor) {
+    return `En attente d'approbation (${formatRoleLabel(waitFor[1], locale)})`;
   }
   return labels[role as RoleLabelKey] ?? role;
 }

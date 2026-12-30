@@ -10,7 +10,7 @@
  *   .ei-page .ei-nav .ei-brand .ei-nav-links .ei-nav-actions
  *   .ei-card .ei-card-title .ei-section-title
  *   .ei-event-row .ei-event-symbol .ei-symbol-ok .ei-symbol-mine .ei-symbol-public
- *   .ei-symbol-invited .ei-symbol-rejected .ei-symbol-warn
+ *   .ei-symbol-invited .ei-symbol-rejected .ei-symbol-warn .ei-symbol-wait-for
  *   .ei-btn-primary .ei-btn-secondary .ei-btn-danger .ei-input .ei-label
  *   .ei-badge .ei-badge-ok .ei-badge-warn .ei-badge-danger .ei-badge-muted
  *   .ei-error .ei-success .ei-muted .ei-table .ei-table-wrap
@@ -113,6 +113,8 @@ body {
 .ei-symbol-invited { color: #f97316; }
 .ei-symbol-rejected { color: #ef4444; }
 .ei-symbol-public { color: #ffffff; }
+/* Proposition en attente d'approbation (rôles `wait-for-*` seuls). */
+.ei-symbol-wait-for { color: #ef4444; }
 /* Inscription en attente de paiement : couleur du médaillon `.ei-badge-warn`. */
 .ei-symbol-warn { color: #fbbf24; }
 
