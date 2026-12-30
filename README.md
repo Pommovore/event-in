@@ -41,6 +41,30 @@ le `frontend` (Nginx unprivileged, port 8080 en interne) qui sert la SPA et
 proxifie `/api/`, `/media/`, `/webhooks/`, `/health` vers le backend — même
 origine, cookies First-Party, pas de CORS.
 
+## Données de démonstration (seed)
+
+Pour alimenter la base en données réalistes en français (tests d'interface et
+de charge) :
+
+```bash
+uv run python -m event_in.seed                       # 1000 utilisateurs, 10 événements
+uv run python -m event_in.seed --users 200 --events 5 --seed 7
+podman exec <nom_backend> python -m event_in.seed    # dans le conteneur backend déployé
+```
+
+- **Idempotent** : relancer le script ne duplique rien (les enregistrements
+  existants du domaine `@seed.event-in.local` sont réutilisés, aucun conflit
+  sur les contraintes `UNIQUE`).
+- **Reproductible** : même `--seed` ⇒ mêmes données (défaut `42`).
+- **Généré** : utilisateurs (email `@seed.event-in.local`, noms français,
+  quelques `admin` ; le 1er utilisateur d'une base vide devient `super-admin`,
+  un `super-admin` existant est toujours préservé), 10 événements dont
+  7 publics / 3 privés avec paliers, `form_schema` et thèmes variés, inscriptions
+  de 6 à 200 participants aux statuts variés (`confirmed`, `pending_payment`,
+  `pending_validation`, `invited`, `rejected`) avec réponses conformes au
+  schéma, rôles d'événement et paiements HelloAsso `authorized`.
+- **Sécurité** : refuse de tourner si `APP_ENV=production` sans `--force`.
+
 ## Authentification (Lot 1)
 
 Connexion passwordless par lien envoyé sur un canal (email) :
