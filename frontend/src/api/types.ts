@@ -34,6 +34,8 @@ export interface EventOut {
   is_organized_by_me: boolean;
   my_roles: string[];
   my_registration_status: string | null;
+  // Présent uniquement sur les réponses d'approbation/refus (`ApprovalDecisionOut`).
+  decision_comment?: string | null;
 }
 
 export interface PricingTier {

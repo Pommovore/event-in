@@ -1,5 +1,6 @@
 """API JSON v1 — console d'administration (approbations, utilisateurs, éditeur, participants)."""
 
+import logging
 import uuid
 from datetime import UTC
 
@@ -24,6 +25,8 @@ from event_in.schemas.admin import (
     AdminUserListOut,
     AdminUserOut,
     AdminUserPatch,
+    ApprovalComment,
+    ApprovalDecisionOut,
     ApprovalOut,
     ApprovalsOut,
     EventAdminPatch,
@@ -53,6 +56,7 @@ from event_in.services import media as media_service
 from event_in.services import registrations as registrations_service
 
 router = APIRouter(prefix="/admin", tags=["api-v1-admin"])
+logger = logging.getLogger(__name__)
 
 
 async def _load_event(session: AsyncSession, event_id: uuid.UUID) -> Event:
@@ -98,15 +102,22 @@ async def approvals(
     )
 
 
-@router.post("/events/{event_id}/approve", response_model=EventOut)
+@router.post("/events/{event_id}/approve", response_model=ApprovalDecisionOut)
 async def approve(
     request: Request,
     event_id: uuid.UUID,
+    body: ApprovalComment | None = None,
     session: AsyncSession = Depends(get_session),
     admin: User = Depends(require_admin),
-) -> EventOut:
-    """Approuve un événement : publié + créateur nommé event-admin."""
+) -> ApprovalDecisionOut:
+    """Approuve un événement : publié + créateur nommé event-admin.
+
+    Corps JSON optionnel `{"comment": "..."}` (ou `{"reason": "..."}`) : le
+    commentaire est tracé dans la réponse et les journaux ; aucun corps reste
+    accepté (rétrocompatibilité).
+    """
     check_csrf(request)
+    comment = body.resolved() if body is not None else None
     event = await _load_event(session, event_id)
     event.status = "published"
     event.approved_by = admin.id
@@ -118,23 +129,45 @@ async def approve(
     )
     await session.commit()
     await session.refresh(event)
-    return EventOut.model_validate(event)
+    logger.info(
+        "Événement %s approuvé par %s (commentaire : %s)",
+        event.id,
+        admin.id,
+        comment or "—",
+    )
+    return ApprovalDecisionOut(
+        **EventOut.model_validate(event).model_dump(), decision_comment=comment
+    )
 
 
-@router.post("/events/{event_id}/reject", response_model=EventOut)
+@router.post("/events/{event_id}/reject", response_model=ApprovalDecisionOut)
 async def reject(
     request: Request,
     event_id: uuid.UUID,
+    body: ApprovalComment | None = None,
     session: AsyncSession = Depends(get_session),
     admin: User = Depends(require_admin),
-) -> EventOut:
-    """Refuse un événement proposé."""
+) -> ApprovalDecisionOut:
+    """Refuse un événement proposé.
+
+    Corps JSON optionnel `{"reason": "..."}` (ou `{"comment": "..."}`) : le
+    motif est tracé dans la réponse et les journaux ; aucun corps reste accepté.
+    """
     check_csrf(request)
+    comment = body.resolved() if body is not None else None
     event = await _load_event(session, event_id)
     event.status = "rejected"
     await session.commit()
     await session.refresh(event)
-    return EventOut.model_validate(event)
+    logger.info(
+        "Événement %s refusé par %s (motif : %s)",
+        event.id,
+        admin.id,
+        comment or "—",
+    )
+    return ApprovalDecisionOut(
+        **EventOut.model_validate(event).model_dump(), decision_comment=comment
+    )
 
 
 # ------------------------------------------------------- Gestion utilisateurs

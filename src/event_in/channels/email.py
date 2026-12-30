@@ -37,7 +37,6 @@ class EmailChannel(CommunicationChannel):
             return
 
         message = EmailMessage()
-        message["From"] = f"{settings.smtp_from_name} <{settings.smtp_from_email}>"
         message["To"] = identifier
         message["Subject"] = f"{settings.app_name} — votre lien de connexion"
         message.set_content(
@@ -46,6 +45,29 @@ class EmailChannel(CommunicationChannel):
             f"{link}\n\n"
             "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n"
         )
+        await self._dispatch(message)
+        logger.info("Lien de vérification envoyé à %s via %s", identifier, settings.smtp_host)
+
+    async def send_notification(self, identifier: str, subject: str, body: str) -> None:
+        """Envoie une notification (sujet + corps libres) ; journalise si SMTP absent."""
+        settings = self._settings
+        if not settings.smtp_host:
+            logger.warning("SMTP non configuré — notification pour %s : %s", identifier, subject)
+            return
+
+        message = EmailMessage()
+        message["To"] = identifier
+        message["Subject"] = subject
+        message.set_content(body)
+        await self._dispatch(message)
+        logger.info(
+            "Notification envoyée à %s via %s : %s", identifier, settings.smtp_host, subject
+        )
+
+    async def _dispatch(self, message: EmailMessage) -> None:
+        """Ajoute l'expéditeur et remet le message à SMTP."""
+        settings = self._settings
+        message["From"] = f"{settings.smtp_from_name} <{settings.smtp_from_email}>"
         mail_user, mail_secret = self._credentials(settings)
         await aiosmtplib.send(
             message,
@@ -55,7 +77,6 @@ class EmailChannel(CommunicationChannel):
             password=mail_secret,
             start_tls=settings.smtp_use_tls,
         )
-        logger.info("Lien de vérification envoyé à %s via %s", identifier, settings.smtp_host)
 
     @staticmethod
     def _credentials(settings: Settings) -> tuple[str | None, str | None]:

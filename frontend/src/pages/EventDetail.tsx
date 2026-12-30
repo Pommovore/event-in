@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CreditCard, Ticket } from 'lucide-react';
+import { CheckCircle2, CreditCard, ShieldCheck, Ticket, XCircle } from 'lucide-react';
 import { api, mediaUrl } from '../api/client';
+import { decideEvent } from '../api/approvals';
+import type { ApprovalAction } from '../api/approvals';
 import type { EventDetail, FormField } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { formatRoleLabel } from '../i18n';
@@ -71,6 +73,101 @@ function DynamicField({
   );
 }
 
+// Modale d'administration : approbation/refus avec commentaire optionnel.
+function AdminDecisionModal({
+  eventTitle,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  eventTitle: string;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: (action: ApprovalAction, comment: string) => void;
+}) {
+  const [action, setAction] = useState<ApprovalAction>('approve');
+  const [comment, setComment] = useState('');
+  return (
+    <div
+      role="presentation"
+      onClick={onCancel}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(0, 0, 0, 0.55)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1rem',
+        zIndex: 1000,
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Décision d'administration"
+        className="ei-card"
+        style={{ maxWidth: 480, width: '100%' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="ei-card-title">
+          <ShieldCheck size={17} style={{ verticalAlign: '-3px' }} /> Admin — {eventTitle}
+        </h3>
+        <fieldset style={{ border: 'none', margin: 0, padding: 0 }}>
+          <legend className="ei-label">Décision</legend>
+          <label className="ei-label" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <input
+              type="radio"
+              name="admin-decision"
+              checked={action === 'approve'}
+              onChange={() => setAction('approve')}
+              style={{ width: 'auto' }}
+            />
+            <CheckCircle2 size={15} /> Approuver l'événement
+          </label>
+          <label className="ei-label" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <input
+              type="radio"
+              name="admin-decision"
+              checked={action === 'reject'}
+              onChange={() => setAction('reject')}
+              style={{ width: 'auto' }}
+            />
+            <XCircle size={15} /> Rejeter l'événement
+          </label>
+        </fieldset>
+        <label className="ei-label" htmlFor="admin-decision-comment">
+          Message / motif (facultatif)
+        </label>
+        <textarea
+          id="admin-decision-comment"
+          className="ei-input"
+          rows={4}
+          value={comment}
+          placeholder={
+            action === 'approve'
+              ? "Commentaire d'approbation (transmis à l'auteur)…"
+              : 'Motif du refus (transmis à l’auteur)…'
+          }
+          onChange={(e) => setComment(e.target.value)}
+        />
+        <div style={{ display: 'flex', gap: '0.6rem', marginTop: '1rem' }}>
+          <button
+            className={action === 'approve' ? 'ei-btn-primary' : 'ei-btn-danger'}
+            disabled={busy}
+            onClick={() => onConfirm(action, comment)}
+          >
+            {busy ? 'Envoi…' : 'Confirmer'}
+          </button>
+          <button className="ei-btn-secondary" disabled={busy} onClick={onCancel}>
+            Annuler
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function EventDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const { user } = useAuth();
@@ -84,6 +181,8 @@ export default function EventDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [adminBusy, setAdminBusy] = useState(false);
 
   // À chaque (re)chargement : le formulaire est pré-rempli depuis l'inscription existante
   // et sert de référence initiale pour `isDirty` (bouton grisé tant que rien n'est modifié).
@@ -152,6 +251,25 @@ export default function EventDetailPage() {
     }
   }
 
+  // Décision d'administration (modale) : appelle l'API puis recharge l'événement.
+  async function confirmDecision(action: ApprovalAction, comment: string) {
+    if (!slug) return;
+    setAdminBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await decideEvent(event.id, action, comment);
+      setAdminModalOpen(false);
+      setNotice(action === 'approve' ? 'Événement approuvé.' : 'Événement rejeté.');
+      const fresh = await api.get<EventDetail>(`/events/${slug}`);
+      applyLoaded(fresh);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setAdminBusy(false);
+    }
+  }
+
   const reg = data.registration;
   const isDirty =
     tierId !== initial.tierId || JSON.stringify(answers) !== JSON.stringify(initial.answers);
@@ -166,6 +284,9 @@ export default function EventDetailPage() {
     ? mediaUrl(event.id, data.theme_config.banner_filename)
     : null;
   const logo = data.theme_config.logo_filename ? mediaUrl(event.id, data.theme_config.logo_filename) : null;
+  // Bouton « Admin » (modale Approuver/Rejeter) réservé aux administrateurs de plateforme,
+  // y compris sur les événements `pending_approval` (décision directe depuis la fiche).
+  const isPlatformAdmin = user !== null && ['admin', 'super-admin'].includes(user.global_role);
 
   return (
     <div style={decoration}>
@@ -205,6 +326,16 @@ export default function EventDetailPage() {
             )}
           </div>
         </div>
+        {isPlatformAdmin && (
+          <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.8rem' }}>
+            <button className="ei-btn-secondary" onClick={() => setAdminModalOpen(true)}>
+              <ShieldCheck size={15} /> Admin
+            </button>
+            <Link to={`/admin/events/${event.id}/edit`} className="ei-btn-secondary">
+              Éditer
+            </Link>
+          </div>
+        )}
         {event.description && <p style={{ whiteSpace: 'pre-wrap' }}>{event.description}</p>}
         {data.roles.length > 0 && (
           <p className="ei-muted">
@@ -283,6 +414,14 @@ export default function EventDetailPage() {
       )}
       <ErrorBox message={error} />
       {notice && <div className="ei-success">{notice}</div>}
+      {adminModalOpen && (
+        <AdminDecisionModal
+          eventTitle={event.title}
+          busy={adminBusy}
+          onCancel={() => setAdminModalOpen(false)}
+          onConfirm={(action, comment) => void confirmDecision(action, comment)}
+        />
+      )}
     </div>
   );
 }

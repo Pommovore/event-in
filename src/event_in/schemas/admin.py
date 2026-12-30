@@ -54,6 +54,28 @@ class ApprovalsOut(BaseModel):
     pending: list[ApprovalOut]
 
 
+class ApprovalComment(BaseModel):
+    """Commentaire/motif optionnel joint à une approbation ou un refus.
+
+    Les deux clés sont acceptées (`comment` ou `reason`) ; le corps peut aussi
+    être totalement absent (rétrocompatibilité avec les clients existants).
+    """
+
+    comment: str | None = None
+    reason: str | None = None
+
+    def resolved(self) -> str | None:
+        """Texte effectif du commentaire (clé `comment` prioritaire), ou None."""
+        text = (self.comment or self.reason or "").strip()
+        return text or None
+
+
+class ApprovalDecisionOut(EventOut):
+    """Événement après décision d'approbation, avec le commentaire tracé."""
+
+    decision_comment: str | None = None
+
+
 class EventAdminPatch(BaseModel):
     """Édition d'événement avec contrôle de concurrence optimiste.
 

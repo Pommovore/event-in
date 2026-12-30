@@ -74,9 +74,13 @@ class RecordingEmailChannel(EmailChannel):
     def __init__(self) -> None:
         super().__init__(Settings(_env_file=None))
         self.sends: list[tuple[str, str]] = []
+        self.notifications: list[tuple[str, str, str]] = []
 
     async def send_verification(self, identifier: str, link: str) -> None:
         self.sends.append((identifier, link))
+
+    async def send_notification(self, identifier: str, subject: str, body: str) -> None:
+        self.notifications.append((identifier, subject, body))
 
 
 @pytest.fixture()

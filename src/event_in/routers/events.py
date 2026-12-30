@@ -18,6 +18,7 @@ from event_in.models.user import User
 from event_in.security import CSRF_COOKIE_NAME, generate_csrf_pair, set_csrf_cookie, validate_csrf
 from event_in.services import admin as admin_service
 from event_in.services import events as events_service
+from event_in.services import notifications as notifications_service
 from event_in.services import registrations as registrations_service
 from event_in.services.media import MEDIA_FILENAME_RE
 
@@ -159,6 +160,8 @@ async def new_submit(
         )
 
     await session.commit()
+    if event.status == "pending_approval":
+        await notifications_service.notify_admins_of_pending_event(request, session, event)
     return RedirectResponse(url=f"/events/{event.slug}", status_code=303)
 
 

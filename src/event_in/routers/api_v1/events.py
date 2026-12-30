@@ -30,6 +30,7 @@ from event_in.schemas.payments import PaymentStatusOut, PayResponse
 from event_in.schemas.registrations import RegisterRequest, RegistrationOut
 from event_in.services import admin as admin_service
 from event_in.services import events as events_service
+from event_in.services import notifications as notifications_service
 from event_in.services import payments as payments_service
 from event_in.services import registrations as registrations_service
 from event_in.services.media import MEDIA_FILENAME_RE
@@ -228,6 +229,8 @@ async def create_event(
 
     await session.commit()
     await session.refresh(event)
+    if event.status == "pending_approval":
+        await notifications_service.notify_admins_of_pending_event(request, session, event)
     created_out = EventOut.model_validate(event)
     created_out.is_organized_by_me = True  # l'appelant vient d'en devenir l'organisateur
     return created_out
