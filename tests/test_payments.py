@@ -35,7 +35,7 @@ def _mock_transport(calls):
                     "checkoutIntentId": CHECKOUT_ID,
                     "checkoutUrl": f"https://sandbox.helloasso.com/checkout/{CHECKOUT_ID}",
                     "state": "Initiated",
-                    "amount": {"amount": body["amount"] / 100},
+                    "amount": {"amount": body["totalAmount"] / 100},
                 },
             )
         if path.startswith("/v5/organizations/test-org/checkout-intents/"):
@@ -128,7 +128,16 @@ async def test_pay_creates_payment_and_redirects(client, db_session) -> None:
     kinds = [kind for kind, _ in calls]
     assert kinds == ["oauth", "create"]
     create_body = next(body for kind, body in calls if kind == "create")
-    assert create_body["amount"] == 1500
+    # Payload API v5 : montants en centimes, itemName, containsDonation, URLs https.
+    assert create_body["totalAmount"] == 1500
+    assert create_body["initialAmount"] == 1500
+    assert create_body["itemName"]
+    assert create_body["containsDonation"] is False
+    for key in ("backUrl", "errorUrl", "returnUrl"):
+        assert create_body[key].startswith("https://")
+    assert "amount" not in create_body
+    assert "threadName" not in create_body
+    assert "externalReferences" not in create_body
     assert create_body["metadata"]["event_id"]
 
     payment = (await db_session.execute(select(Payment))).scalar_one()

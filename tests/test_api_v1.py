@@ -69,7 +69,7 @@ def _mock_transport():
                     "checkoutIntentId": CHECKOUT_ID,
                     "checkoutUrl": f"https://sandbox.helloasso.com/checkout/{CHECKOUT_ID}",
                     "state": "Initiated",
-                    "amount": {"amount": body["amount"] / 100},
+                    "amount": {"amount": body["totalAmount"] / 100},
                 },
             )
         if path.startswith("/v5/organizations/test-org/checkout-intents/"):
