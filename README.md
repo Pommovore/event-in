@@ -291,6 +291,7 @@ et habiller les classes sémantiques stables :
 ```
 .ei-page .ei-nav .ei-brand .ei-nav-links .ei-nav-actions
 .ei-card .ei-card-title .ei-section-title
+.ei-card-mine .ei-card-public (bord gauche rouge = mes événements, bleu = autres publics)
 .ei-btn-primary .ei-btn-secondary .ei-btn-danger .ei-input .ei-label
 .ei-badge .ei-badge-ok .ei-badge-warn .ei-badge-danger .ei-badge-muted
 .ei-error .ei-success .ei-muted .ei-table

@@ -73,6 +73,10 @@ body {
 .ei-card-title { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.35rem; color: var(--ei-primary); }
 .ei-section-title { font-size: 1.4rem; font-weight: 700; margin: 1.75rem 0 0.9rem; color: var(--ei-primary); }
 
+/* Accueil : indicateur d'appartenance (rouge = mes événements, bleu = autres publics). */
+.ei-card-mine { border-left: 10px solid #ef4444 !important; }
+.ei-card-public { border-left: 10px solid #3b82f6 !important; }
+
 .ei-btn-primary, .ei-btn-secondary, .ei-btn-danger {
   display: inline-flex;
   align-items: center;

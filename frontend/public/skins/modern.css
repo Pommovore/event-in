@@ -9,6 +9,7 @@
  * Classes sémantiques stables :
  *   .ei-page .ei-nav .ei-brand .ei-nav-links .ei-nav-actions
  *   .ei-card .ei-card-title .ei-section-title
+ *   .ei-card-mine .ei-card-public
  *   .ei-btn-primary .ei-btn-secondary .ei-btn-danger .ei-input .ei-label
  *   .ei-badge .ei-badge-ok .ei-badge-warn .ei-badge-danger .ei-badge-muted
  *   .ei-error .ei-success .ei-muted .ei-table
@@ -86,6 +87,10 @@ body {
 
 .ei-card-title { font-size: 1.05rem; font-weight: 700; margin: 0 0 0.35rem; }
 .ei-section-title { font-size: 1.35rem; font-weight: 800; margin: 1.75rem 0 0.9rem; }
+
+/* Accueil : indicateur d'appartenance (rouge = mes événements, bleu = autres publics). */
+.ei-card-mine { border-left: 10px solid #ef4444 !important; }
+.ei-card-public { border-left: 10px solid #3b82f6 !important; }
 
 .ei-btn-primary, .ei-btn-secondary, .ei-btn-danger {
   display: inline-flex;
