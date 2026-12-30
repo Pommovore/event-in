@@ -27,10 +27,13 @@ function symbolFor(roles: string[]) {
 
 function EventCard({ event }: { event: EventOut }) {
   const symbol = symbolFor(event.my_roles ?? []);
+  // Paiement en attente avec un rôle : forme du rôle mais couleur du médaillon « attention ».
+  const warn = event.my_registration_status === 'pending_payment' && symbol.mine;
+  const tone = warn ? 'ei-symbol-warn' : symbol.mine ? 'ei-symbol-mine' : 'ei-symbol-public';
   return (
     <div className="ei-card ei-event-row">
       <div
-        className={`ei-event-symbol ${symbol.mine ? 'ei-symbol-mine' : 'ei-symbol-public'}`}
+        className={`ei-event-symbol ${tone}`}
         aria-label={symbol.label}
         title={symbol.label}
       >

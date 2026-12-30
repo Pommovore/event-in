@@ -11,6 +11,7 @@
   --ei-surface-2: #eef1f6;
   --ei-text: #16233a;
   --ei-muted: #55627a; /* contraste 6,2:1 sur blanc, 5,7:1 sur fond — WCAG AA OK */
+  --ei-input-text: #16233a; /* texte de saisie, jamais la couleur de décoration de l'événement */
   --ei-primary: #1d3f72;
   --ei-primary-text: #ffffff;
   --ei-accent: #47597a;
@@ -91,6 +92,8 @@ body {
 }
 .ei-symbol-mine { color: #ef4444; }
 .ei-symbol-public { color: #3b82f6; }
+/* Inscription en attente de paiement : couleur du médaillon `.ei-badge-warn`. */
+.ei-symbol-warn { color: #6b4d0b; }
 
 .ei-btn-primary, .ei-btn-secondary, .ei-btn-danger {
   display: inline-flex;
@@ -111,18 +114,24 @@ body {
 .ei-btn-primary:hover { background: #16305a; }
 .ei-btn-secondary:hover { background: var(--ei-surface-2); }
 .ei-btn-danger:hover { background: #741724; }
-.ei-btn-primary:disabled, .ei-btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+.ei-btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+.ei-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(40%); }
 
 .ei-input, .ei-label { font-size: 0.95rem; }
 .ei-input {
   width: 100%;
   background: #ffffff;
-  color: var(--ei-text);
+  color: var(--ei-input-text, var(--ei-text));
   border: 2px solid var(--ei-border);
   border-radius: var(--ei-radius);
   padding: 0.5rem 0.6rem;
   min-height: 42px; /* cible tactile confortable */
   font-family: inherit;
+}
+/* Saisie toujours lisible : la décoration `theme_config` de la page événement ne doit
+   jamais colorer les champs, inputs, selects, options ou textareas. */
+input:not([type='checkbox']), select, textarea, .ei-input option {
+  color: var(--ei-input-text, var(--ei-text));
 }
 .ei-input:focus { outline: 2px solid var(--ei-primary); outline-offset: 1px; }
 .ei-label { display: block; font-weight: 700; color: var(--ei-muted); margin: 0.75rem 0 0.25rem; }

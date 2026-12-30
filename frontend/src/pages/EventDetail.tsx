@@ -76,13 +76,31 @@ export default function EventDetailPage() {
   const [data, setData] = useState<EventDetail | null>(null);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [tierId, setTierId] = useState('');
+  const [initial, setInitial] = useState<{ answers: Record<string, unknown>; tierId: string }>({
+    answers: {},
+    tierId: '',
+  });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // À chaque (re)chargement : le formulaire est pré-rempli depuis l'inscription existante
+  // et sert de référence initiale pour `isDirty` (bouton grisé tant que rien n'est modifié).
+  function applyLoaded(fresh: EventDetail) {
+    setData(fresh);
+    const loadedAnswers = fresh.registration?.form_answers ?? {};
+    const loadedTier = fresh.registration?.pricing_tier_id ?? '';
+    setAnswers(loadedAnswers);
+    setTierId(loadedTier);
+    setInitial({ answers: loadedAnswers, tierId: loadedTier });
+  }
+
   useEffect(() => {
     if (!slug) return;
-    api.get<EventDetail>(`/events/${slug}`).then(setData).catch((e) => setError(errorMessage(e)));
+    api
+      .get<EventDetail>(`/events/${slug}`)
+      .then(applyLoaded)
+      .catch((e) => setError(errorMessage(e)));
   }, [slug]);
 
   // Décoration locale : les couleurs de l'événement surchargent le skin sur cette page.
@@ -112,7 +130,7 @@ export default function EventDetailPage() {
       });
       setNotice(`Inscription enregistrée (statut : ${(registration as { status: string }).status}).`);
       const fresh = await api.get<EventDetail>(`/events/${slug}`);
-      setData(fresh);
+      applyLoaded(fresh);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -134,6 +152,8 @@ export default function EventDetailPage() {
   }
 
   const reg = data.registration;
+  const isDirty =
+    tierId !== initial.tierId || JSON.stringify(answers) !== JSON.stringify(initial.answers);
   const remaining = reg ? reg.amount_due_cents - reg.amount_paid_cents : 0;
   const canPay = Boolean(user && reg && remaining > 0 && ['pending_payment', 'invited'].includes(reg.status));
   const capacity = data.event.max_registrations;
@@ -192,28 +212,27 @@ export default function EventDetailPage() {
         )}
       </div>
 
-      {reg && (
-        <div className="ei-card">
-          <h3 className="ei-card-title">Votre inscription</h3>
-          <p>
-            <RegistrationBadge status={reg.status} />{' '}
-            <span className="ei-muted">
-              Due : {price(reg.amount_due_cents)} · Payé : {price(reg.amount_paid_cents)}
-            </span>
-          </p>
-          {canPay && (
-            <button className="ei-btn-primary" onClick={() => void pay()} disabled={busy}>
-              <CreditCard size={15} /> Payer avec HelloAsso ({price(remaining)})
-            </button>
-          )}
-        </div>
-      )}
-
       {user ? (
         <form className="ei-card" onSubmit={submitRegistration}>
           <h3 className="ei-card-title">
-            <Ticket size={17} style={{ verticalAlign: '-3px' }} /> S'inscrire
+            <Ticket size={17} style={{ verticalAlign: '-3px' }} />{' '}
+            {reg ? 'Mon inscription :' : "S'inscrire"}
           </h3>
+          {reg && (
+            <p>
+              <RegistrationBadge status={reg.status} />{' '}
+              <span className="ei-muted">
+                Due : {price(reg.amount_due_cents)} · Payé : {price(reg.amount_paid_cents)}
+              </span>
+            </p>
+          )}
+          {canPay && (
+            <p>
+              <button type="button" className="ei-btn-primary" onClick={() => void pay()} disabled={busy}>
+                <CreditCard size={15} /> Payer avec HelloAsso ({price(remaining)})
+              </button>
+            </p>
+          )}
           {data.amount_locked ? (
             <p className="ei-muted">Montant fixé par votre invitation : {price(reg?.amount_due_cents ?? 0)}.</p>
           ) : (
@@ -242,7 +261,7 @@ export default function EventDetailPage() {
           <div style={{ marginTop: '1rem' }}>
             <button
               className="ei-btn-primary"
-              disabled={busy || (isFull && !hasActiveRegistration)}
+              disabled={busy || (isFull && !hasActiveRegistration) || (reg !== null && !isDirty)}
             >
               {busy
                 ? 'Envoi…'
@@ -250,7 +269,7 @@ export default function EventDetailPage() {
                   ? 'Événement complet'
                   : reg
                     ? 'Mettre à jour mon inscription'
-                    : "S'inscrire"}
+                    : 'Envoyer mon inscription'}
             </button>
           </div>
         </form>

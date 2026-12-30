@@ -5,6 +5,7 @@ import json
 import httpx
 from sqlalchemy import select
 
+from event_in.models.registrations import Registration
 from event_in.models.user import User, UserIdentity
 from lot2_helpers import verify_user
 from lot3_helpers import VALID_PNG, grant_event_role, make_event
@@ -202,20 +203,33 @@ async def test_create_event_by_admin_is_published(client, db_session) -> None:
 
 
 async def test_list_events_exposes_my_roles(client, db_session) -> None:
-    """`GET /api/v1/events` renseigne `my_roles` (rôles de l'appelant), vide si anonyme."""
+    """`GET /api/v1/events` renseigne `my_roles` et `my_registration_status`, vides si anonyme."""
     bob = await api_user(client, db_session, "bob@example.com", "user")
     with_roles = await make_event(db_session, bob.id, "avec-roles")
     await make_event(db_session, bob.id, "sans-roles")
     await grant_event_role(db_session, with_roles.id, bob.id, "crew")
     await grant_event_role(db_session, with_roles.id, bob.id, "volunteer")
+    db_session.add(
+        Registration(
+            event_id=with_roles.id,
+            user_id=bob.id,
+            status="pending_payment",
+            form_answers={},
+            amount_due_cents=800,
+            amount_paid_cents=0,
+        )
+    )
+    await db_session.commit()
 
     resp = await client.get("/api/v1/events")
     assert resp.status_code == 200
     by_slug = {e["slug"]: e for e in resp.json()["public_events"]}
     assert sorted(by_slug["avec-roles"]["my_roles"]) == ["crew", "volunteer"]
+    assert by_slug["avec-roles"]["my_registration_status"] == "pending_payment"
     assert by_slug["sans-roles"]["my_roles"] == []
+    assert by_slug["sans-roles"]["my_registration_status"] is None
 
-    # Anonyme (déconnexion) : la liste reste publique, `my_roles` est vide partout.
+    # Anonyme (déconnexion) : la liste reste publique, champs vides partout.
     csrf = await api_csrf(client)
     assert (
         await client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
@@ -223,6 +237,7 @@ async def test_list_events_exposes_my_roles(client, db_session) -> None:
     resp = await client.get("/api/v1/events")
     assert resp.status_code == 200
     assert all(event["my_roles"] == [] for event in resp.json()["public_events"])
+    assert all(event["my_registration_status"] is None for event in resp.json()["public_events"])
 
 
 async def test_event_detail_json(client, db_session) -> None:

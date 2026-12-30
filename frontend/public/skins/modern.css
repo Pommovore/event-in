@@ -9,7 +9,7 @@
  * Classes sémantiques stables :
  *   .ei-page .ei-nav .ei-brand .ei-nav-links .ei-nav-actions
  *   .ei-card .ei-card-title .ei-section-title
- *   .ei-event-row .ei-event-symbol .ei-symbol-mine .ei-symbol-public
+ *   .ei-event-row .ei-event-symbol .ei-symbol-mine .ei-symbol-public .ei-symbol-warn
  *   .ei-btn-primary .ei-btn-secondary .ei-btn-danger .ei-input .ei-label
  *   .ei-badge .ei-badge-ok .ei-badge-warn .ei-badge-danger .ei-badge-muted
  *   .ei-error .ei-success .ei-muted .ei-table .ei-table-wrap
@@ -21,6 +21,7 @@
   --ei-surface-2: #1d2a44;
   --ei-text: #e6edf7;
   --ei-muted: #8b9bb4; /* contraste 5,9:1 sur surface, 5,1:1 sur surface-2 — WCAG AA OK */
+  --ei-input-text: #f1f5f9; /* texte de saisie, jamais la couleur de décoration de l'événement */
   --ei-primary: #10b981;
   --ei-primary-text: #04211a;
   --ei-accent: #6366f1;
@@ -106,6 +107,8 @@ body {
 }
 .ei-symbol-mine { color: #ef4444; }
 .ei-symbol-public { color: #3b82f6; }
+/* Inscription en attente de paiement : couleur du médaillon `.ei-badge-warn`. */
+.ei-symbol-warn { color: #fbbf24; }
 
 .ei-btn-primary, .ei-btn-secondary, .ei-btn-danger {
   display: inline-flex;
@@ -125,17 +128,23 @@ body {
 .ei-btn-danger { background: #be123c; color: #fff; }
 .ei-btn-primary:hover, .ei-btn-secondary:hover, .ei-btn-danger:hover { filter: brightness(1.12); }
 .ei-btn-primary:active { transform: translateY(1px); }
-.ei-btn-primary:disabled, .ei-btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+.ei-btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+.ei-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(40%); }
 
 .ei-input, .ei-label { font-size: 0.92rem; }
 .ei-input {
   width: 100%;
   background: var(--ei-surface-2);
-  color: var(--ei-text);
+  color: var(--ei-input-text, var(--ei-text));
   border: 1px solid var(--ei-border);
   border-radius: calc(var(--ei-radius) - 4px);
   padding: 0.55rem 0.7rem;
   min-height: 42px; /* cible tactile confortable */
+}
+/* Saisie toujours lisible (blanc sur sombre) : la décoration `theme_config` de la page
+   événement ne doit jamais colorer les champs, inputs, selects, options ou textareas. */
+input:not([type='checkbox']), select, textarea, .ei-input option {
+  color: var(--ei-input-text, var(--ei-text));
 }
 .ei-input:focus { outline: 2px solid var(--ei-accent); outline-offset: 1px; }
 .ei-label { display: block; font-weight: 600; color: var(--ei-muted); margin: 0.75rem 0 0.25rem; }

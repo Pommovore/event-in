@@ -81,12 +81,26 @@ async def _event_outs(
             )
         ).all():
             roles_by_event.setdefault(event_id, []).append(role)
+    # Une seule requête groupée : statut d'inscription de l'appelant par événement.
+    status_by_event: dict = {}
+    if current_user is not None and events:
+        status_by_event = dict(
+            (
+                await session.execute(
+                    select(Registration.event_id, Registration.status).where(
+                        Registration.user_id == current_user.id,
+                        Registration.event_id.in_([event.id for event in events]),
+                    )
+                )
+            ).all()
+        )
     results = []
     for event in events:
         out = EventOut.model_validate(event)
         out.active_registrations_count = counts.get(event.id, 0)
         my_roles = roles_by_event.get(event.id, [])
         out.my_roles = my_roles
+        out.my_registration_status = status_by_event.get(event.id)
         out.is_organized_by_me = current_user is not None and (
             event.created_by == current_user.id or "event-admin" in my_roles
         )
