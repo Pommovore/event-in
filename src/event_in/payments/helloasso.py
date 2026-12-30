@@ -1,11 +1,14 @@
 """Client HTTP de l'API HelloAsso v5 (OAuth2 client_credentials + checkout intents)."""
 
+import logging
 import time
 from typing import Any
 
 import httpx
 
 from event_in.config import Settings
+
+logger = logging.getLogger(__name__)
 
 
 class HelloAssoError(Exception):
@@ -61,10 +64,24 @@ class HelloAssoClient:
                 method, path, headers={"Authorization": f"Bearer {token}"}, **kwargs
             )
         if response.status_code >= 400:
+            logger.warning(
+                "HelloAsso %s %s -> HTTP %s: %s",
+                method,
+                path,
+                response.status_code,
+                response.text[:500],
+            )
             raise HelloAssoError(f"HelloAsso {method} {path} : HTTP {response.status_code}.")
         if not response.content:
             return {}
         return response.json()
+
+    @staticmethod
+    def _https(url: str) -> str:
+        """HelloAsso v5 rejette les URLs `http://` : on force le préfixe `https://`."""
+        if url.startswith("http://"):
+            return "https://" + url[len("http://") :]
+        return url
 
     async def create_checkout_intent(
         self,
@@ -78,22 +95,31 @@ class HelloAssoClient:
     ) -> dict:
         """Crée une intention de paiement pour `amount_cents` ; retourne la réponse API.
 
-        Réponse attendue : `{"checkoutIntentId": ..., "checkoutUrl": ..., ...}`.
+        Payload conforme API v5 : `totalAmount`/`initialAmount` (centimes),
+        `itemName`, `containsDonation`, URLs en `https://`. La réponse v5
+        (`{"id": ..., "redirectUrl": ...}`) est normalisée en
+        `{"checkoutIntentId": ..., "checkoutUrl": ...}` pour les appelants.
         """
         path = f"/v5/organizations/{self._settings.helloasso_org_slug}/checkout-intents"
-        return await self._request(
+        data = await self._request(
             "POST",
             path,
             json={
-                "amount": amount_cents,
-                "threadName": thread_name,
-                "backUrl": back_url,
-                "errorUrl": error_url,
-                "returnUrl": return_url,
+                "totalAmount": amount_cents,
+                "initialAmount": amount_cents,
+                "itemName": thread_name[:250],
+                "containsDonation": False,
+                "backUrl": self._https(back_url),
+                "errorUrl": self._https(error_url),
+                "returnUrl": self._https(return_url),
                 "metadata": metadata,
-                "externalReferences": [metadata.get("registration_id", "")],
             },
         )
+        if "checkoutIntentId" not in data and "id" in data:
+            data["checkoutIntentId"] = str(data["id"])
+        if "checkoutUrl" not in data and "redirectUrl" in data:
+            data["checkoutUrl"] = data["redirectUrl"]
+        return data
 
     async def get_checkout_intent(self, checkout_id: str) -> dict:
         """Récupère une intention de paiement (vérification de secours au retour)."""
