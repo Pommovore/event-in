@@ -106,6 +106,38 @@ async def has_registration(session: AsyncSession, user_id: uuid.UUID, event_id: 
     return count > 0
 
 
+async def ensure_creator_confirmed_registration(session: AsyncSession, event: Event) -> None:
+    """Garantit une inscription `confirmed` gratuite au créateur de l'événement (idempotent).
+
+    Appelé à l'approbation d'une proposition et à la création directe en
+    `published` (par un `admin`/`super-admin`) : si `event.created_by` n'a
+    aucune inscription existante pour cet événement, il reçoit une
+    `Registration` confirmée à 0 €. Aucune modification si une inscription
+    existe déjà (le helper ne touche jamais aux montants ni au statut).
+    """
+    from event_in.models.registrations import Registration
+
+    existing = (
+        await session.execute(
+            select(Registration.id).where(
+                Registration.event_id == event.id,
+                Registration.user_id == event.created_by,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is None:
+        session.add(
+            Registration(
+                event_id=event.id,
+                user_id=event.created_by,
+                status="confirmed",
+                amount_due_cents=0,
+                amount_paid_cents=0,
+                form_answers={},
+            )
+        )
+
+
 async def assign_event_role(
     session: AsyncSession,
     event_id: uuid.UUID,

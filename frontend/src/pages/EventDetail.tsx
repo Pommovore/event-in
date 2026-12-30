@@ -185,10 +185,13 @@ export default function EventDetailPage() {
   // Bouton « Admin » (modale Approuver/Rejeter) réservé aux administrateurs de plateforme,
   // y compris sur les événements `pending_approval` (décision directe depuis la fiche).
   const isPlatformAdmin = user !== null && ['admin', 'super-admin'].includes(user.global_role);
-  // Carte « S'inscrire » jamais affichée au créateur d'un événement sans inscription,
-  // ni avant ni après approbation/publication (comme en `pending_approval`).
-  const isCreator = user !== null && event.created_by === user.id;
-  const hideRegisterCard = !reg && (event.status === 'pending_approval' || isCreator);
+  // Bouton « Éditer » ouvert aussi aux `event-admin` de CET événement
+  // (même avec `global_role === 'user'` : la page d'édition backend exige `require_event_admin`).
+  const canEdit = isPlatformAdmin || data.roles.includes('event-admin');
+  // La carte d'inscription est masquée uniquement sur les propositions `pending_approval` ;
+  // une fois publié, le créateur/`event-admin` voit sa carte « Mon inscription : »
+  // (bouton grisé tant qu'aucun champ n'est modifié, géré par `isDirty`).
+  const hideRegisterCard = event.status === 'pending_approval';
 
   return (
     <div style={decoration}>
@@ -228,11 +231,13 @@ export default function EventDetailPage() {
             )}
           </div>
         </div>
-        {isPlatformAdmin && (
+        {canEdit && (
           <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.8rem' }}>
-            <button className="ei-btn-secondary" onClick={() => setAdminModalOpen(true)}>
-              <ShieldCheck size={15} /> Admin
-            </button>
+            {isPlatformAdmin && (
+              <button className="ei-btn-secondary" onClick={() => setAdminModalOpen(true)}>
+                <ShieldCheck size={15} /> Admin
+              </button>
+            )}
             <Link to={`/admin/events/${event.id}/edit`} className="ei-btn-secondary">
               Éditer
             </Link>

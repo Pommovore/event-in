@@ -29,6 +29,7 @@ async def test_create_with_and_without_capacity(client, db_session) -> None:
 
     with_cap = await _create(client, "Concert jauge", max_registrations=5)
     assert with_cap["max_registrations"] == 5
+    # Défaut neutre : le comptage n'est renseigné que par les routes liste/détail.
     assert with_cap["active_registrations_count"] == 0
     assert with_cap["is_organized_by_me"] is True
 
@@ -45,9 +46,12 @@ async def test_create_with_and_without_capacity(client, db_session) -> None:
 
 
 async def test_capacity_blocks_next_registration(client, db_session) -> None:
-    """La N+1ème inscription est refusée (409) ; la mise à jour de sa propre inscription passe."""
+    """La N+1ème inscription est refusée (409) ; la mise à jour de sa propre inscription passe.
+
+    Jauge de 3 : le créateur (auto-inscrit `confirmed`) occupe déjà une place.
+    """
     await api_user(client, db_session, "root@example.com", "super-admin")
-    created = await _create(client, "Atelier cuisine", max_registrations=2)
+    created = await _create(client, "Atelier cuisine", max_registrations=3)
     slug = created["slug"]
 
     await api_user(client, db_session, "bob@example.com", "user")
@@ -56,7 +60,7 @@ async def test_capacity_blocks_next_registration(client, db_session) -> None:
     await api_user(client, db_session, "alice@example.com", "user")
     assert (await _register(client, slug)).status_code == 200
 
-    # Événement complet : un troisième candidat est refusé (409).
+    # Événement complet (créateur + Bob + Alice) : un quatrième candidat est refusé (409).
     await api_user(client, db_session, "carol@example.com", "user")
     resp = await _register(client, slug)
     assert resp.status_code == 409
@@ -68,9 +72,12 @@ async def test_capacity_blocks_next_registration(client, db_session) -> None:
 
 
 async def test_rejected_registration_frees_a_place(client, db_session) -> None:
-    """Une inscription `rejected` n'est plus comptée : la place est libérée."""
+    """Une inscription `rejected` n'est plus comptée : la place est libérée.
+
+    Jauge de 2 : le créateur (auto-inscrit `confirmed`) occupe déjà une place.
+    """
     await api_user(client, db_session, "root@example.com", "super-admin")
-    created = await _create(client, "Randonnée", max_registrations=1)
+    created = await _create(client, "Randonnée", max_registrations=2)
     slug, event_id = created["slug"], created["id"]
 
     await api_user(client, db_session, "bob@example.com", "user")
@@ -143,13 +150,14 @@ async def test_computed_fields_list_and_detail(client, db_session) -> None:
     assert (await _register(client, slug)).status_code == 200
 
     # Bob (inscrit, non organisateur) : compté, mais pas `is_organized_by_me`.
+    # Compteur = créateur auto-inscrit `confirmed` + Bob = 2.
     listing = (await client.get("/api/v1/events")).json()
     row = next(e for e in listing["public_events"] if e["slug"] == slug)
-    assert row["active_registrations_count"] == 1
+    assert row["active_registrations_count"] == 2
     assert row["is_organized_by_me"] is False
 
     detail = (await client.get(f"/api/v1/events/{slug}")).json()["event"]
-    assert detail["active_registrations_count"] == 1
+    assert detail["active_registrations_count"] == 2
     assert detail["is_organized_by_me"] is False
 
     # Root (organisateur) : `is_organized_by_me` vrai, dans la liste et le détail.

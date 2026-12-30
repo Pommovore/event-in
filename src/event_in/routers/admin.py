@@ -233,6 +233,8 @@ async def approve(
     await events_service.assign_event_role(
         session, event.id, event.created_by, "event-admin", admin.id
     )
+    # Le créateur obtient une inscription `confirmed` gratuite (idempotent).
+    await events_service.ensure_creator_confirmed_registration(session, event)
     await session.commit()
     return RedirectResponse(url="/admin/approvals", status_code=303)
 

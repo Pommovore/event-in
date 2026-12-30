@@ -202,6 +202,8 @@ async def create_event(
 
     if events_service.is_platform_admin(user):
         await events_service.assign_event_role(session, event.id, user.id, "event-admin", user.id)
+        # Création directe en `published` : inscription `confirmed` gratuite du créateur.
+        await events_service.ensure_creator_confirmed_registration(session, event)
     else:
         # Proposition en attente : le créateur porte `wait-for-event-admin`
         # (visibilité + bascule en `event-admin` à l'approbation, jamais avant).
