@@ -61,8 +61,12 @@ function Nav() {
           <HomeIcon size={15} /> Accueil
         </NavLink>
         {user && (
-          <NavLink to="/events/new">
-            <CalendarPlus size={15} /> Nouvel élément
+          <NavLink
+            to="/events/new"
+            title="Ajouter un événement"
+            aria-label="Ajouter un événement"
+          >
+            <CalendarPlus size={18} />
           </NavLink>
         )}
         {isConsole && (
