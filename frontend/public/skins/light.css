@@ -256,9 +256,9 @@ input:not([type='checkbox']), select, textarea, .ei-input option {
   align-items: center;
   justify-content: space-between;
   box-sizing: border-box;
-  width: 64px;
-  height: 32px;
-  padding: 0 7px;
+  width: 100px;
+  height: 46px;
+  padding: 0 9px;
   border-radius: 999px;
   border: 1px solid var(--ei-border);
   background: var(--ei-surface-2);
@@ -271,14 +271,14 @@ input:not([type='checkbox']), select, textarea, .ei-input option {
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 24px;
-  height: 24px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: var(--ei-primary);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
   transition: transform 160ms ease;
 }
-.ei-theme-switch[aria-checked='true'] .ei-theme-knob { transform: translateX(32px); }
+.ei-theme-switch[aria-checked='true'] .ei-theme-knob { transform: translateX(54px); }
 .ei-theme-switch[aria-checked='false'] .ei-theme-icon-moon { color: var(--ei-primary-text); }
 .ei-theme-switch[aria-checked='true'] .ei-theme-icon-sun { color: var(--ei-primary-text); }
 .ei-theme-switch:focus-visible { outline: 2px solid var(--ei-accent); outline-offset: 2px; }

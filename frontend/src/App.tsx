@@ -41,8 +41,8 @@ function ThemeSwitch() {
       className="ei-theme-switch"
       onClick={toggle}
     >
-      <Moon className="ei-theme-icon-moon" size={14} aria-hidden="true" />
-      <Sun className="ei-theme-icon-sun" size={14} aria-hidden="true" />
+      <Moon className="ei-theme-icon-moon" size={28} aria-hidden="true" />
+      <Sun className="ei-theme-icon-sun" size={28} aria-hidden="true" />
       <span className="ei-theme-knob" aria-hidden="true" />
     </button>
   );
@@ -70,8 +70,8 @@ function Nav() {
           </NavLink>
         )}
         {isConsole && (
-          <NavLink to="/admin">
-            <ShieldCheck size={30} /> Administration
+          <NavLink to="/admin" title="Administration" aria-label="Administration">
+            <ShieldCheck size={32} />
           </NavLink>
         )}
       </div>
