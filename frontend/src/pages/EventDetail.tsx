@@ -212,14 +212,14 @@ export default function EventDetailPage() {
           {logo && (
             <img src={logo} alt="" style={{ width: 64, height: 64, borderRadius: 'var(--ei-radius)', objectFit: 'cover' }} />
           )}
-          <div>
+          <div className="ei-stack">
             <h1 style={{ margin: 0, fontSize: '1.6rem' }}>{event.title}</h1>
             <div className="ei-muted">
               {dateTime(event.starts_at)} · {event.visibility === 'public' ? 'Public' : 'Privé'}{' '}
               <EventStatusBadge status={event.status} />
             </div>
             {capacity !== null && (
-              <p style={{ margin: '0.4rem 0 0' }}>
+              <p style={{ margin: '0.6rem 0 0' }}>
                 {isFull ? (
                   <span className="ei-badge ei-badge-danger">Complet</span>
                 ) : (
@@ -240,7 +240,7 @@ export default function EventDetailPage() {
         {/* Boutons d'administration en tout bas de la carte d'en-tête (après titre,
             date/statut, description et rôles). */}
         {canEdit && (
-          <div className="ei-event-actions" style={{ display: 'flex', gap: '0.6rem', marginTop: '0.8rem' }}>
+          <div className="ei-event-actions" style={{ display: 'flex', gap: '0.6rem', marginTop: '1rem' }}>
             {isPlatformAdmin && (
               <button className="ei-btn-secondary" onClick={() => setAdminModalOpen(true)}>
                 <ShieldCheck size={15} /> Admin
@@ -299,7 +299,7 @@ export default function EventDetailPage() {
               onChange={(value) => setAnswers((prev) => ({ ...prev, [field.key]: value }))}
             />
           ))}
-          <div style={{ marginTop: '1rem' }}>
+          <div style={{ marginTop: '1.25rem' }}>
             <button
               className="ei-btn-primary"
               disabled={busy || (isFull && !hasActiveRegistration) || (reg !== null && !isDirty)}

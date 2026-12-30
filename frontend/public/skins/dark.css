@@ -38,6 +38,7 @@ body {
   background: radial-gradient(1200px 600px at 80% -10%, #1e293b 0%, var(--ei-bg) 55%);
   color: var(--ei-text);
   font-family: var(--ei-font);
+  line-height: 1.6; /* interligne confortable (préflight Tailwind : 1,5) */
   min-height: 100vh;
 }
 
@@ -87,9 +88,21 @@ body {
   box-shadow: var(--ei-shadow);
   padding: 1.25rem;
   margin-bottom: 1.25rem;
+  line-height: 1.6;
 }
 
-.ei-card-title { font-size: 1.05rem; font-weight: 700; margin: 0 0 0.35rem; }
+/* Aération verticale des cartes : le préflight Tailwind remet à zéro les marges
+   des paragraphes/titres, donc les lignes consécutives (titre, métadonnées,
+   description, rôles, statut d'inscription, bouton de paiement, note
+   d'invitation, labels/champs) se touchaient. On rend une respiration
+   ≥ 10 % d'une hauteur de ligne (interligne 1,6). */
+.ei-card > * + * { margin-top: 0.6rem; }
+/* Empilement vertical compact réutilisable (bloc titre de l'en-tête d'événement). */
+.ei-stack > * + * { margin-top: 0.5rem; }
+/* Respiration interne des lignes « muted » dans les cartes. */
+.ei-card .ei-muted { padding-block: 0.15em; }
+
+.ei-card-title { font-size: 1.05rem; font-weight: 700; margin: 0 0 0.6rem; }
 .ei-section-title { font-size: 1.35rem; font-weight: 800; margin: 1.75rem 0 0.9rem; }
 
 /* Accueil : signalétique « jeu d'échecs » dans une marge gauche dédiée.
@@ -165,7 +178,7 @@ input:not([type='checkbox']), select, textarea, .ei-input option {
   color: var(--ei-input-text, var(--ei-text));
 }
 .ei-input:focus { outline: 2px solid var(--ei-accent); outline-offset: 1px; }
-.ei-label { display: block; font-weight: 600; color: var(--ei-muted); margin: 0.75rem 0 0.25rem; }
+.ei-label { display: block; font-weight: 600; color: var(--ei-muted); margin: 0.9rem 0 0.4rem; }
 
 .ei-badge {
   display: inline-flex;
