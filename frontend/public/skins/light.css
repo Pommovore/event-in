@@ -1,6 +1,7 @@
 /*
- * Event-In — skin « Moderne » (défaut)
- * Sombre et contemporain : coins arrondis, accents émeraude/indigo, ombres douces.
+ * Event-In — thème « Clair »
+ * Clair et contrasté (WCAG AA ≥ 4,5:1) : mêmes géométries, rayons, espacements,
+ * polices et mise en page que dark.css (référence) — seules les couleurs diffèrent.
  *
  * Contrat des skins (documenté dans le README) — variables :
  *   --ei-bg, --ei-surface, --ei-surface-2, --ei-text, --ei-muted,
@@ -17,23 +18,23 @@
  */
 
 :root {
-  --ei-bg: #0b1120;
-  --ei-surface: #151e31;
-  --ei-surface-2: #1d2a44;
-  --ei-text: #e6edf7;
-  --ei-muted: #8b9bb4; /* contraste 5,9:1 sur surface, 5,1:1 sur surface-2 — WCAG AA OK */
-  --ei-input-text: #f1f5f9; /* texte de saisie, jamais la couleur de décoration de l'événement */
-  --ei-primary: #10b981;
-  --ei-primary-text: #04211a;
-  --ei-accent: #6366f1;
-  --ei-border: #2a3a5c;
+  --ei-bg: #f8fafc;
+  --ei-surface: #ffffff;
+  --ei-surface-2: #f1f5f9;
+  --ei-text: #0f172a;
+  --ei-muted: #475569; /* contraste 7,6:1 sur surface, 6,9:1 sur surface-2 — WCAG AA+ */
+  --ei-input-text: #0f172a; /* texte de saisie, jamais la couleur de décoration de l'événement */
+  --ei-primary: #047857;
+  --ei-primary-text: #ffffff; /* 5,5:1 sur émeraude foncé */
+  --ei-accent: #4f46e5;
+  --ei-border: #cbd5e1;
   --ei-radius: 14px;
   --ei-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --ei-shadow: 0 8px 30px rgba(2, 6, 23, 0.55);
+  --ei-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
 }
 
 body {
-  background: radial-gradient(1200px 600px at 80% -10%, #1e293b 0%, var(--ei-bg) 55%);
+  background: radial-gradient(1200px 600px at 80% -10%, #e2e8f0 0%, var(--ei-bg) 55%);
   color: var(--ei-text);
   font-family: var(--ei-font);
   min-height: 100vh;
@@ -92,9 +93,9 @@ body {
 
 /* Accueil : signalétique « jeu d'échecs » dans une marge gauche dédiée.
    Le symbole occupe 2 lignes de hauteur (2rem × 2, line-height 1) ; vert = participation
-   validée, orange = invité, doré = paiement en attente, rouge = refusé, blanc = non inscrit.
+   validée, orange = invité, doré = paiement en attente, rouge = refusé, foncé = non inscrit.
    Glyphes à 2rem (32 px) = « grand texte » WCAG : contraste ≥ 3:1 vérifié sur cette
-   surface (vert 6,6:1, orange 4,6:1, rouge 4,4:1, blanc 13,5:1). */
+   surface (vert 5,0:1, ambre 5,0:1, orange 3,6:1, rouge 4,8:1, encre 17,9:1). */
 .ei-event-row { display: flex; align-items: stretch; gap: 1rem; }
 .ei-event-symbol {
   flex: 0 0 auto;
@@ -107,16 +108,16 @@ body {
   line-height: 1;
   user-select: none;
 }
-/* Participation validée : même vert que `.ei-badge-ok`. `.ei-symbol-mine` reste accepté. */
-.ei-symbol-ok, .ei-symbol-mine { color: #34d399; }
+/* Participation validée : vert foncé lisible sur fond clair. `.ei-symbol-mine` reste accepté. */
+.ei-symbol-ok, .ei-symbol-mine { color: #15803d; }
 /* Invité (statut `invited` ou rôles `invited-*` seuls). */
-.ei-symbol-invited { color: #f97316; }
-.ei-symbol-rejected { color: #ef4444; }
-.ei-symbol-public { color: #ffffff; }
+.ei-symbol-invited { color: #ea580c; }
+.ei-symbol-rejected { color: #dc2626; }
+.ei-symbol-public { color: var(--ei-text); } /* encre foncée : parfaitement lisible sur fond clair */
 /* Proposition en attente d'approbation (rôles `wait-for-*` seuls). */
-.ei-symbol-wait-for { color: #ef4444; }
-/* Inscription en attente de paiement : couleur du médaillon `.ei-badge-warn`. */
-.ei-symbol-warn { color: #fbbf24; }
+.ei-symbol-wait-for { color: #dc2626; }
+/* Inscription en attente de paiement : ambre foncé. */
+.ei-symbol-warn { color: #b45309; }
 
 .ei-btn-primary, .ei-btn-secondary, .ei-btn-danger {
   display: inline-flex;
@@ -132,8 +133,8 @@ body {
   transition: filter 120ms ease, transform 120ms ease;
 }
 .ei-btn-primary { background: var(--ei-primary); color: var(--ei-primary-text); }
-.ei-btn-secondary { background: var(--ei-surface-2); color: var(--ei-text); border-color: var(--ei-border); }
-.ei-btn-danger { background: #be123c; color: #fff; }
+.ei-btn-secondary { background: var(--ei-surface); color: var(--ei-text); border-color: var(--ei-border); }
+.ei-btn-danger { background: #dc2626; color: #fff; }
 .ei-btn-primary:hover, .ei-btn-secondary:hover, .ei-btn-danger:hover { filter: brightness(1.12); }
 .ei-btn-primary:active { transform: translateY(1px); }
 .ei-btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -142,16 +143,17 @@ body {
 .ei-input, .ei-label { font-size: 0.92rem; }
 .ei-input {
   width: 100%;
-  background: var(--ei-surface-2);
+  background: #ffffff;
   color: var(--ei-input-text, var(--ei-text));
   border: 1px solid var(--ei-border);
   border-radius: calc(var(--ei-radius) - 4px);
   padding: 0.55rem 0.7rem;
   min-height: 42px; /* cible tactile confortable */
 }
-/* Saisie toujours lisible (blanc sur sombre) : la décoration `theme_config` de la page
+/* Saisie toujours lisible (encre foncée sur blanc) : la décoration `theme_config` de la page
    événement ne doit jamais colorer les champs, inputs, selects, options ou textareas. */
 input:not([type='checkbox']), select, textarea, .ei-input option {
+  background-color: #ffffff;
   color: var(--ei-input-text, var(--ei-text));
 }
 .ei-input:focus { outline: 2px solid var(--ei-accent); outline-offset: 1px; }
@@ -169,24 +171,24 @@ input:not([type='checkbox']), select, textarea, .ei-input option {
   color: var(--ei-muted);
   border: 1px solid var(--ei-border);
 }
-.ei-badge-ok { background: rgba(16, 185, 129, 0.16); color: #34d399; border-color: rgba(16, 185, 129, 0.4); }
-.ei-badge-warn { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); }
-.ei-badge-danger { background: rgba(244, 63, 94, 0.14); color: #fb7185; border-color: rgba(244, 63, 94, 0.4); }
+.ei-badge-ok { background: rgba(22, 163, 74, 0.12); color: #166534; border-color: rgba(22, 163, 74, 0.45); }
+.ei-badge-warn { background: rgba(217, 119, 6, 0.14); color: #b45309; border-color: rgba(217, 119, 6, 0.45); }
+.ei-badge-danger { background: rgba(220, 38, 38, 0.10); color: #b91c1c; border-color: rgba(220, 38, 38, 0.40); }
 .ei-badge-muted { background: var(--ei-surface-2); color: var(--ei-muted); }
 
 .ei-error {
-  background: rgba(244, 63, 94, 0.12);
-  border: 1px solid rgba(244, 63, 94, 0.45);
-  color: #fda4af;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.45);
+  color: #991b1b;
   border-radius: calc(var(--ei-radius) - 4px);
   padding: 0.65rem 0.9rem;
   margin: 0.75rem 0;
   font-size: 0.9rem;
 }
 .ei-success {
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  color: #6ee7b7;
+  background: rgba(22, 163, 74, 0.10);
+  border: 1px solid rgba(22, 163, 74, 0.45);
+  color: #166534;
   border-radius: calc(var(--ei-radius) - 4px);
   padding: 0.65rem 0.9rem;
   margin: 0.75rem 0;
@@ -221,3 +223,41 @@ input:not([type='checkbox']), select, textarea, .ei-input option {
   .ei-event-row { gap: 0.75rem; }
   .ei-event-symbol { min-width: 2.25rem; min-height: 3.5rem; font-size: 1.75rem; }
 }
+
+/* ---------------------------------------------------------------------------
+ * Widget switch Lune / Soleil (barre de navigation) — thème sombre / thème clair.
+ * Lune à gauche = sombre (curseur à gauche), Soleil à droite = clair (curseur à droite).
+ * Le bloc ne dépend que des variables du thème : identique dans dark.css et light.css.
+ * ------------------------------------------------------------------------- */
+.ei-theme-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 64px;
+  height: 32px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--ei-border);
+  background: var(--ei-surface-2);
+  color: var(--ei-muted);
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.ei-theme-switch svg { position: relative; z-index: 1; pointer-events: none; }
+.ei-theme-switch .ei-theme-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ei-primary);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  transition: transform 160ms ease;
+}
+.ei-theme-switch[aria-checked='true'] .ei-theme-knob { transform: translateX(32px); }
+.ei-theme-switch[aria-checked='false'] .ei-theme-icon-moon { color: var(--ei-primary-text); }
+.ei-theme-switch[aria-checked='true'] .ei-theme-icon-sun { color: var(--ei-primary-text); }
+.ei-theme-switch:focus-visible { outline: 2px solid var(--ei-accent); outline-offset: 2px; }

@@ -17,7 +17,7 @@ COPY src ./src
 
 # Sous-chemin public (`/` en dev/test/pré-prod, `/event-in/` en prod) et skin par défaut.
 ARG VITE_BASE_PATH=/
-ARG VITE_DEFAULT_SKIN=modern
+ARG VITE_DEFAULT_SKIN=dark
 ENV VITE_BASE_PATH=$VITE_BASE_PATH \
     VITE_DEFAULT_SKIN=$VITE_DEFAULT_SKIN
 

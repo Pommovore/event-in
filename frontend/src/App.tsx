@@ -1,7 +1,16 @@
+import { useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
-import { CalendarPlus, Home as HomeIcon, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
+import {
+  CalendarPlus,
+  Home as HomeIcon,
+  KeyRound,
+  LogOut,
+  Moon,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react';
 import { useAuth } from './auth/AuthContext';
-import { SKINS, applySkin, currentSkin } from './skins';
+import { applySkin, currentSkin } from './skins';
 import Home from './pages/Home';
 import LoginPage from './pages/Login';
 import VerifyPage from './pages/Verify';
@@ -14,21 +23,28 @@ import AdminUsers from './pages/admin/Users';
 import AdminEventEdit from './pages/admin/EventEdit';
 import AdminRegistrations from './pages/admin/Registrations';
 
-function SkinSwitcher() {
+function ThemeSwitch() {
+  const [theme, setTheme] = useState(currentSkin());
+  const isLight = theme === 'light';
+  const toggle = () => {
+    const next = isLight ? 'dark' : 'light';
+    applySkin(next);
+    setTheme(next);
+  };
   return (
-    <select
-      className="ei-input"
-      style={{ width: 'auto', padding: '0.25rem 0.5rem' }}
-      defaultValue={currentSkin()}
-      aria-label="Choix du skin"
-      onChange={(e) => applySkin(e.target.value)}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isLight}
+      aria-label={isLight ? 'Thème clair actif — activer le thème sombre' : 'Thème sombre actif — activer le thème clair'}
+      title={isLight ? 'Passer au thème sombre' : 'Passer au thème clair'}
+      className="ei-theme-switch"
+      onClick={toggle}
     >
-      {SKINS.map((skin) => (
-        <option key={skin.id} value={skin.id}>
-          Skin — {skin.label}
-        </option>
-      ))}
-    </select>
+      <Moon className="ei-theme-icon-moon" size={14} aria-hidden="true" />
+      <Sun className="ei-theme-icon-sun" size={14} aria-hidden="true" />
+      <span className="ei-theme-knob" aria-hidden="true" />
+    </button>
   );
 }
 
@@ -56,7 +72,7 @@ function Nav() {
         )}
       </div>
       <div className="ei-nav-actions">
-        <SkinSwitcher />
+        <ThemeSwitch />
         {user ? (
           <button className="ei-btn-secondary" onClick={() => void logout()}>
             <LogOut size={15} /> Déconnexion

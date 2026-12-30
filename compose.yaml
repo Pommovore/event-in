@@ -47,7 +47,7 @@ services:
       dockerfile: Containerfile
       args:
         VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
-        VITE_DEFAULT_SKIN: ${VITE_DEFAULT_SKIN:-modern}
+        VITE_DEFAULT_SKIN: ${VITE_DEFAULT_SKIN:-dark}
     restart: unless-stopped
     # Seule porte exposée de la stack ; Nginx proxifie /api, /media, /webhooks, /health
     # vers `backend` en interne (même origine, cookies First-Party).

@@ -227,7 +227,7 @@ ressort du proxy inverse frontal.
 | `UPLOAD_DIR`, `MAX_UPLOAD_SIZE_MB` | Médias (icônes/bannières) |
 | `LOGIN_RATE_LIMIT_PER_MINUTE` | Tentatives de connexion / minute / (IP, adresse) ; `0` désactive |
 | `VITE_BASE_PATH` | Sous-chemin public de la SPA : `/` (dev/test/pré-prod), `/event-in/` (prod) |
-| `VITE_DEFAULT_SKIN` | Skin CSS par défaut de la SPA (`modern` ou `classic`) |
+| `VITE_DEFAULT_SKIN` | Skin CSS par défaut de la SPA (`dark` ou `light`) |
 | `HELLOASSO_*` | Paiement (voir ci-dessous) |
 | `SMTP_*` | Envoi des liens de vérification (vide = journalisé dans les logs) |
 
@@ -298,9 +298,10 @@ Chaque skin est **un seul fichier CSS** déposé dans `frontend/public/skins/`
 et chargé dynamiquement (`<link id="ei-skin">`), choisi dans la barre de
 navigation et persisté en `localStorage` (défaut : `VITE_DEFAULT_SKIN`).
 
-Fournis : `modern.css` (*Moderne* — sombre, coins arrondis, accents
-émeraude/indigo) et `classic.css` (*Classique* — clair associatif, contraste
-élevé, cartes bordées nettes, bleu marine/ardoise).
+Fournis : `dark.css` (*Sombre* — défaut, référence : coins arrondis, accents
+émeraude/indigo) et `light.css` (*Clair* — mêmes géométries et mise en page que
+`dark.css`, couleurs claires contrastées WCAG AA ≥ 4,5:1). Le choix du thème
+se fait via le switch Lune / Soleil dans la barre de navigation.
 
 Un skin doit définir les variables CSS :
 

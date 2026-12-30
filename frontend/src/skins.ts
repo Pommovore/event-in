@@ -1,4 +1,5 @@
-// Système de skins : un fichier CSS par skin dans public/skins/, chargé dynamiquement.
+// Gestion des thèmes : un fichier CSS par thème dans public/skins/, chargé dynamiquement.
+// Thèmes : `dark` (défaut, référence) et `light` (mêmes géométries, couleurs claires).
 
 export interface SkinOption {
   id: string;
@@ -6,23 +7,34 @@ export interface SkinOption {
 }
 
 export const SKINS: SkinOption[] = [
-  { id: 'modern', label: 'Moderne' },
-  { id: 'classic', label: 'Classique' },
+  { id: 'dark', label: 'Sombre' },
+  { id: 'light', label: 'Clair' },
 ];
 
 const STORAGE_KEY = 'event-...in';
-const DEFAULT_SKIN = import.meta.env.VITE_DEFAULT_SKIN || 'modern';
+const DEFAULT_SKIN = import.meta.env.VITE_DEFAULT_SKIN || 'dark';
+
+// Anciennes valeurs de skin toujours acceptées (localStorage, VITE_DEFAULT_SKIN…).
+const LEGACY_ALIASES: Record<string, string> = {
+  modern: 'dark',
+  classic: 'light',
+};
+
+function normalizeTheme(id: string | null | undefined): string | null {
+  if (!id) return null;
+  const mapped = LEGACY_ALIASES[id] ?? id;
+  return SKINS.some((s) => s.id === mapped) ? mapped : null;
+}
 
 export function currentSkin(): string {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored && SKINS.some((s) => s.id === stored)) return stored;
-  return SKINS.some((s) => s.id === DEFAULT_SKIN) ? DEFAULT_SKIN : 'modern';
+  return normalizeTheme(localStorage.getItem(STORAGE_KEY)) ?? normalizeTheme(DEFAULT_SKIN) ?? 'dark';
 }
 
 export function applySkin(id: string): void {
-  localStorage.setItem(STORAGE_KEY, id);
+  const theme = normalizeTheme(id) ?? 'dark';
+  localStorage.setItem(STORAGE_KEY, theme);
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-  const href = `${base}/skins/${id}.css`;
+  const href = `${base}/skins/${theme}.css`;
   let link = document.getElementById('ei-skin') as HTMLLinkElement | null;
   if (!link) {
     link = document.createElement('link');
