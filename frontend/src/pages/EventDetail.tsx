@@ -185,6 +185,10 @@ export default function EventDetailPage() {
   // Bouton « Admin » (modale Approuver/Rejeter) réservé aux administrateurs de plateforme,
   // y compris sur les événements `pending_approval` (décision directe depuis la fiche).
   const isPlatformAdmin = user !== null && ['admin', 'super-admin'].includes(user.global_role);
+  // Carte « S'inscrire » jamais affichée au créateur d'un événement sans inscription,
+  // ni avant ni après approbation/publication (comme en `pending_approval`).
+  const isCreator = user !== null && event.created_by === user.id;
+  const hideRegisterCard = !reg && (event.status === 'pending_approval' || isCreator);
 
   return (
     <div style={decoration}>
@@ -242,7 +246,7 @@ export default function EventDetailPage() {
         )}
       </div>
 
-      {event.status === 'pending_approval' ? null : user ? (
+      {hideRegisterCard ? null : user ? (
         <form className="ei-card" onSubmit={submitRegistration}>
           <h3 className="ei-card-title">
             <Ticket size={17} style={{ verticalAlign: '-3px' }} />{' '}

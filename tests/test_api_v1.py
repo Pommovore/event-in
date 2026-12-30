@@ -259,6 +259,7 @@ async def test_event_detail_json(client, db_session) -> None:
     assert resp.status_code == 200
     data = resp.json()
     assert data["event"]["slug"] == "detail-json"
+    assert data["event"]["created_by"] == str(root.id)
     assert [t["price_cents"] for t in data["pricing_tiers"]] == [1000]
     assert data["form_schema"][0]["key"] == "nom"
     assert data["theme_config"] == {"primary_color": "#112233"}
