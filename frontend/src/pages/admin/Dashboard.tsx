@@ -1,17 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckSquare, Users } from 'lucide-react';
+import { CheckSquare, ShieldCheck, Users } from 'lucide-react';
 import { api } from '../../api/client';
-import type { AdminDashboard as DashboardData } from '../../api/types';
+import type { ApprovalAction } from '../../api/approvals';
+import type { AdminDashboard as DashboardData, EventOut } from '../../api/types';
+import AdminDecisionModal from '../../components/AdminDecisionModal';
+import { useAuth } from '../../auth/AuthContext';
 import { dateTime, ErrorBox, EventStatusBadge, errorMessage } from '../../ui';
 
 export default function AdminDashboard() {
+  const { user } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [adminEvent, setAdminEvent] = useState<EventOut | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api.get<DashboardData>('/admin/dashboard').then(setData).catch((e) => setError(errorMessage(e)));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Bouton « Admin » (modale Approuver/Rejeter) réservé aux administrateurs de plateforme.
+  const isPlatformAdmin = user?.global_role === 'admin' || user?.global_role === 'super-admin';
+
+  function onDecisionMade(_action: ApprovalAction) {
+    setAdminEvent(null);
+    load();
+  }
 
   if (error && !data) return <ErrorBox message={error} />;
   if (!data) return <p className="ei-muted">Chargement…</p>;
@@ -51,6 +68,14 @@ export default function AdminDashboard() {
                   <td><EventStatusBadge status={event.status} /></td>
                   <td>{dateTime(event.starts_at)}</td>
                   <td style={{ textAlign: 'right' }}>
+                    {isPlatformAdmin && (
+                      <button
+                        className="ei-btn-secondary"
+                        onClick={() => setAdminEvent(event)}
+                      >
+                        <ShieldCheck size={15} /> Admin
+                      </button>
+                    )}{' '}
                     <Link to={`/admin/events/${event.id}/edit`} className="ei-btn-secondary">Éditer</Link>{' '}
                     <Link to={`/admin/events/${event.id}/registrations`} className="ei-btn-secondary">
                       Participants
@@ -63,6 +88,14 @@ export default function AdminDashboard() {
         </div>
         {data.events.length === 0 && <p className="ei-muted">Aucun événement géré.</p>}
       </div>
+      {adminEvent && (
+        <AdminDecisionModal
+          eventId={adminEvent.id}
+          eventTitle={adminEvent.title}
+          onCancel={() => setAdminEvent(null)}
+          onDecided={onDecisionMade}
+        />
+      )}
     </>
   );
 }
