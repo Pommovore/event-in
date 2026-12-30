@@ -57,8 +57,8 @@ function Nav() {
         Event<span>-In</span>
       </NavLink>
       <div className="ei-nav-links">
-        <NavLink to="/" end>
-          <HomeIcon size={15} /> Accueil
+        <NavLink to="/" end title="Accueil" aria-label="Accueil">
+          <HomeIcon size={30} />
         </NavLink>
         {user && (
           <NavLink
@@ -66,12 +66,12 @@ function Nav() {
             title="Ajouter un événement"
             aria-label="Ajouter un événement"
           >
-            <CalendarPlus size={18} />
+            <CalendarPlus size={36} />
           </NavLink>
         )}
         {isConsole && (
           <NavLink to="/admin">
-            <ShieldCheck size={15} /> Administration
+            <ShieldCheck size={30} /> Administration
           </NavLink>
         )}
       </div>
@@ -79,11 +79,11 @@ function Nav() {
         <ThemeSwitch />
         {user ? (
           <button className="ei-btn-secondary" onClick={() => void logout()}>
-            <LogOut size={15} /> Déconnexion
+            <LogOut size={30} /> Déconnexion
           </button>
         ) : (
           <NavLink to="/auth/login" className="ei-btn-primary" style={{ textDecoration: 'none' }}>
-            <KeyRound size={15} /> Connexion
+            <KeyRound size={30} /> Connexion
           </NavLink>
         )}
       </div>

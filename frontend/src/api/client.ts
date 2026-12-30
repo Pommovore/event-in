@@ -80,6 +80,11 @@ export const api = {
   postForm: <T>(path: string, form: FormData) => request<T>(path, { method: 'POST', form }),
 };
 
+// URL absolue d'un chemin de l'API `/api/v1` (liens directs : export CSV, etc.).
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
 // URL média (icône/bannière) servie par le backend, hors /api/v1.
 export function mediaUrl(eventId: string, filename: string): string {
   return `${import.meta.env.BASE_URL.replace(/\/$/, '')}/media/${eventId}/${filename}`;

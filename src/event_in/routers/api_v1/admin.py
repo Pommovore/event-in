@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, UploadFile, status
-from sqlalchemy import and_, select
+from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from event_in.dependencies import (
@@ -15,6 +15,7 @@ from event_in.dependencies import (
     require_event_admin,
 )
 from event_in.models.events import Event, EventPricingTier, EventUserRole
+from event_in.models.payments import Payment
 from event_in.models.registrations import Registration
 from event_in.models.user import User, UserIdentity
 from event_in.routers.admin import _pending_events
@@ -45,8 +46,10 @@ from event_in.schemas.registrations import (
     InviteOut,
     InviteRequest,
     RegistrationAdminOut,
+    RegistrationDeletedOut,
     RegistrationListOut,
     RegistrationOut,
+    RegistrationStats,
     RoleActionRequest,
 )
 from event_in.services import admin as admin_service
@@ -589,7 +592,11 @@ async def registrations_list(
     session: AsyncSession = Depends(get_session),
     user: User = Depends(require_event_admin),
 ) -> RegistrationListOut:
-    """Liste des participants/invités : rôles cumulés, statuts, montants, réponses."""
+    """Liste des participants/invités : rôles cumulés, statuts, montants, réponses.
+
+    La réponse inclut un objet `stats` agrégé (total, confirmés, somme et moyenne
+    versées en centimes) pour l'écran Statistiques.
+    """
     await _load_event(session, event_id)
     rows = await _registration_rows(session, event_id)
     return RegistrationListOut(
@@ -601,7 +608,58 @@ async def registrations_list(
                 roles=row["roles"],
             )
             for row in rows
-        ]
+        ],
+        stats=RegistrationStats(
+            **await registrations_service.registration_stats(session, event_id)
+        ),
+    )
+
+
+@router.delete(
+    "/events/{event_id}/registrations/{registration_id}",
+    response_model=RegistrationDeletedOut,
+)
+async def delete_registration(
+    request: Request,
+    event_id: uuid.UUID,
+    registration_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_event_admin),
+) -> RegistrationDeletedOut:
+    """Supprime un participant de l'événement.
+
+    Réservé à `super-admin`, `admin` ou `event-admin` de CET événement
+    (`require_event_admin`, CSRF par en-tête). Sont supprimés dans une seule
+    transaction : les `payments` rattachés, la `Registration`, puis les
+    `EventUserRole` de cet utilisateur pour cet événement. L'utilisateur
+    lui-même est conservé.
+    """
+    check_csrf(request)
+    event = await _load_event(session, event_id)
+    registration = await session.get(Registration, registration_id)
+    if registration is None or registration.event_id != event.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Inscription introuvable."
+        )
+    participant_id = registration.user_id
+    await session.execute(delete(Payment).where(Payment.registration_id == registration.id))
+    await session.delete(registration)
+    await session.execute(
+        delete(EventUserRole).where(
+            EventUserRole.event_id == event.id,
+            EventUserRole.user_id == participant_id,
+        )
+    )
+    await session.commit()
+    logger.info(
+        "Participant %s (inscription %s) retiré de l'événement %s par %s",
+        participant_id,
+        registration_id,
+        event.id,
+        user.id,
+    )
+    return RegistrationDeletedOut(
+        ok=True, deleted_registration_id=registration_id, user_id=participant_id
     )
 
 

@@ -47,6 +47,29 @@ async def get_registration(session: AsyncSession, event_id, user_id) -> Registra
     ).scalar_one_or_none()
 
 
+async def registration_stats(session: AsyncSession, event_id) -> dict[str, int]:
+    """Statistiques d'inscription : total, confirmés, somme et moyenne versées (centimes).
+
+    La moyenne est arrondie à l'entier le plus proche et vaut 0 si aucun inscrit.
+    """
+    total, confirmed, total_paid = (
+        await session.execute(
+            select(
+                func.count(),
+                func.count().filter(Registration.status == "confirmed"),
+                func.coalesce(func.sum(Registration.amount_paid_cents), 0),
+            ).where(Registration.event_id == event_id)
+        )
+    ).one()
+    total_paid = int(total_paid)
+    return {
+        "total_registrations": int(total),
+        "confirmed_count": int(confirmed),
+        "total_paid_cents": total_paid,
+        "average_paid_cents": round(total_paid / total) if total else 0,
+    }
+
+
 def validate_form_answers(form_schema: list[dict], raw: dict[str, str]) -> dict[str, Any]:
     """Valide les réponses du formulaire dynamique (clés `answer_<key>`).
 

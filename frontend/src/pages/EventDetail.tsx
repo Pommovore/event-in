@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CreditCard, ShieldCheck, Ticket } from 'lucide-react';
-import { api, mediaUrl } from '../api/client';
+import { BarChart3, CreditCard, Download, ShieldCheck, Ticket } from 'lucide-react';
+import { api, apiUrl, mediaUrl } from '../api/client';
 import type { ApprovalAction } from '../api/approvals';
 import AdminDecisionModal from '../components/AdminDecisionModal';
 import type { EventDetail, FormField } from '../api/types';
@@ -249,6 +249,19 @@ export default function EventDetailPage() {
             <Link to={`/admin/events/${event.id}/edit`} className="ei-btn-secondary">
               Éditer
             </Link>
+            <Link
+              to={`/admin/events/${event.id}/registrations`}
+              className="ei-btn-secondary"
+            >
+              <BarChart3 size={15} /> Statistiques
+            </Link>
+            <a
+              href={apiUrl(`/admin/events/${event.id}/export.csv`)}
+              className="ei-btn-secondary"
+              download
+            >
+              <Download size={15} /> Exporter
+            </a>
           </div>
         )}
       </div>

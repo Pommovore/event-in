@@ -81,6 +81,19 @@ export interface RegistrationAdmin extends Registration {
   roles: string[];
 }
 
+// Stats agrégées renvoyées avec la liste des participants (`RegistrationListOut.stats`).
+export interface RegistrationStats {
+  total_registrations: number;
+  confirmed_count: number;
+  total_paid_cents: number;
+  average_paid_cents: number;
+}
+
+export interface RegistrationList {
+  registrations: RegistrationAdmin[];
+  stats: RegistrationStats;
+}
+
 export interface EventList {
   public_events: EventOut[];
   my_events: EventOut[];

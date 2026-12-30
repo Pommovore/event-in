@@ -40,10 +40,28 @@ class RegistrationAdminOut(RegistrationOut):
     roles: list[str] = Field(default_factory=list)
 
 
+class RegistrationStats(BaseModel):
+    """Statistiques d'inscription d'un événement (moyenne = 0 si aucun inscrit)."""
+
+    total_registrations: int
+    confirmed_count: int
+    total_paid_cents: int
+    average_paid_cents: int
+
+
 class RegistrationListOut(BaseModel):
-    """Liste des participants/invités d'un événement."""
+    """Liste des participants/invités d'un événement, avec statistiques agrégées."""
 
     registrations: list[RegistrationAdminOut]
+    stats: RegistrationStats
+
+
+class RegistrationDeletedOut(BaseModel):
+    """Acquittement de la suppression d'un participant."""
+
+    ok: bool
+    deleted_registration_id: UUID
+    user_id: UUID
 
 
 class DecisionRequest(BaseModel):
