@@ -76,6 +76,14 @@ class ApprovalDecisionOut(EventOut):
     decision_comment: str | None = None
 
 
+class EventDeletedOut(BaseModel):
+    """Acquittement de suppression d'événement (titre conservé pour l'affichage)."""
+
+    ok: bool = True
+    deleted_event_id: UUID
+    title: str
+
+
 class EventAdminPatch(BaseModel):
     """Édition d'événement avec contrôle de concurrence optimiste.
 

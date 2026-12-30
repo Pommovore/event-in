@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Plus, RefreshCw, Save, Trash2, Upload } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowDown, ArrowUp, CheckCircle2, Plus, RefreshCw, Save, Trash2, Upload } from 'lucide-react';
 import { ApiError, api } from '../../api/client';
 import type { AdminEventDetail, PricingTier } from '../../api/types';
+import DeleteEventModal from './DeleteEventModal';
 import { ErrorBox, errorMessage, price, SuccessBox } from '../../ui';
 
 const FIELD_TYPES = ['text', 'textarea', 'number', 'email', 'select', 'checkbox', 'date'];
@@ -32,6 +33,8 @@ export default function AdminEventEdit() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletedTitle, setDeletedTitle] = useState<string | null>(null);
 
   // Infos générales
   const [title, setTitle] = useState('');
@@ -78,6 +81,28 @@ export default function AdminEventEdit() {
     void load();
   }, [load]);
 
+  if (deletedTitle) {
+    return (
+      <div className="ei-card" style={{ maxWidth: 560 }}>
+        <h1 className="ei-card-title">
+          <CheckCircle2 size={18} style={{ verticalAlign: '-3px', color: '#1a7f4b' }} />{' '}
+          Événement supprimé
+        </h1>
+        <p>
+          L'événement <strong>« {deletedTitle} »</strong> a été définitivement supprimé, ainsi que
+          ses inscriptions, paiements, paliers tarifaires, rôles et médias.
+        </p>
+        <div style={{ display: 'flex', gap: '0.6rem', marginTop: '1rem' }}>
+          <Link className="ei-btn-primary" to="/admin">
+            Retour à l'administration
+          </Link>
+          <Link className="ei-btn-secondary" to="/">
+            Retour à l'accueil
+          </Link>
+        </div>
+      </div>
+    );
+  }
   if (error && !detail) return <ErrorBox message={error} />;
   if (!detail) return <p className="ei-muted">Chargement…</p>;
 
@@ -223,9 +248,12 @@ export default function AdminEventEdit() {
           onChange={(e) => setMaxRegistrations(e.target.value)}
           placeholder="Illimité"
         />
-        <div style={{ marginTop: '1rem' }}>
+        <div style={{ marginTop: '1rem', display: 'flex', gap: '0.6rem' }}>
           <button className="ei-btn-primary" disabled={conflict}>
             <Save size={15} /> Enregistrer
+          </button>
+          <button type="button" className="ei-btn-danger" onClick={() => setConfirmDelete(true)}>
+            <Trash2 size={15} /> Supprimer
           </button>
         </div>
       </form>
@@ -320,6 +348,18 @@ export default function AdminEventEdit() {
           </button>
         </div>
       </form>
+
+      {confirmDelete && (
+        <DeleteEventModal
+          eventId={detail.event.id}
+          eventTitle={detail.event.title}
+          onCancel={() => setConfirmDelete(false)}
+          onDeleted={(title) => {
+            setConfirmDelete(false);
+            setDeletedTitle(title);
+          }}
+        />
+      )}
     </>
   );
 }

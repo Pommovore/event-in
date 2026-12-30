@@ -27,7 +27,7 @@ export async function refreshCsrf(): Promise<string> {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'PUT';
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   json?: unknown;
   form?: FormData;
 }
@@ -76,6 +76,7 @@ export const api = {
   post: <T>(path: string, json?: unknown) => request<T>(path, { method: 'POST', json: json ?? {} }),
   patch: <T>(path: string, json: unknown) => request<T>(path, { method: 'PATCH', json }),
   put: <T>(path: string, json: unknown) => request<T>(path, { method: 'PUT', json }),
+  delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
   postForm: <T>(path: string, form: FormData) => request<T>(path, { method: 'POST', form }),
 };
 

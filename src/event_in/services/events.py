@@ -4,10 +4,10 @@ import unicodedata
 import uuid
 
 from sqlalchemy import String as _String
-from sqlalchemy import cast, func, select
+from sqlalchemy import cast, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from event_in.models.events import Event, EventUserRole
+from event_in.models.events import Event, EventPricingTier, EventUserRole
 from event_in.models.user import User
 
 # Rôles globaux qui administrant l'application (RBAC applicatif).
@@ -217,6 +217,33 @@ async def convert_wait_for_roles_for_event(session: AsyncSession, event_id: uuid
             )
             current.add((pending.user_id, base_role))
         await session.delete(pending)
+
+
+async def delete_event_cascade(session: AsyncSession, event_id: uuid.UUID) -> str:
+    """Supprime l'événement et toutes ses données liées dans une seule transaction.
+
+    Ordre : `payments` (rattachés aux inscriptions de l'événement), puis
+    `registrations`, `event_pricing_tiers`, `event_user_roles`, puis l'événement.
+    Les suppressions sont explicites (et non laissées au seul `ON DELETE CASCADE`)
+    afin de rester correcte même si un modèle déclarait la contrainte en retard.
+    Retourne le titre de l'événement supprimé.
+    """
+    from event_in.models.payments import Payment
+    from event_in.models.registrations import Registration
+
+    event = await session.get(Event, event_id)
+    if event is None:
+        raise LookupError(f"Événement {event_id} introuvable.")
+    title = event.title
+
+    registration_ids = select(Registration.id).where(Registration.event_id == event_id)
+    await session.execute(delete(Payment).where(Payment.registration_id.in_(registration_ids)))
+    await session.execute(delete(Registration).where(Registration.event_id == event_id))
+    await session.execute(delete(EventPricingTier).where(EventPricingTier.event_id == event_id))
+    await session.execute(delete(EventUserRole).where(EventUserRole.event_id == event_id))
+    await session.execute(delete(Event).where(Event.id == event_id))
+    await session.commit()
+    return title
 
 
 def slugify(title: str) -> str:

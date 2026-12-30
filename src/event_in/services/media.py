@@ -1,6 +1,7 @@
 """Stockage médias : validation stricte des téléversements et lecture sûre des fichiers."""
 
 import re
+import shutil
 import uuid
 from pathlib import Path
 
@@ -60,6 +61,24 @@ async def save_image_upload(
     filename = f"{uuid.uuid4().hex}{extension}"
     (target_dir / filename).write_bytes(payload)
     return filename
+
+
+def event_media_dir(upload_dir: Path, event_id: uuid.UUID) -> Path:
+    """Dossier média d'un événement : `upload_dir/<event_id>`."""
+    return upload_dir / str(event_id)
+
+
+def delete_event_media(upload_dir: Path, event_id: uuid.UUID) -> bool:
+    """Supprime le dossier média d'un événement ; `True` si un dossier a été retiré.
+
+    `ignore_errors` : un média disparu entre-temps ne doit pas faire échouer la
+    suppression de l'événement (le dossier est ensuite vérifié absent).
+    """
+    target = event_media_dir(upload_dir, event_id)
+    if not target.is_dir():
+        return False
+    shutil.rmtree(target, ignore_errors=True)
+    return not target.exists()
 
 
 def resolve_media_path(upload_dir: Path, event_id: uuid.UUID, filename: str) -> Path:

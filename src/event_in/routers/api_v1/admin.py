@@ -30,6 +30,7 @@ from event_in.schemas.admin import (
     ApprovalOut,
     ApprovalsOut,
     EventAdminPatch,
+    EventDeletedOut,
     EventOut,
     FormSchemaRequest,
     FormSchemaResponse,
@@ -372,6 +373,35 @@ async def update_event(
     await session.commit()
     await session.refresh(event)
     return EventOut.model_validate(event)
+
+
+@router.delete("/events/{event_id}", response_model=EventDeletedOut)
+async def delete_event(
+    request: Request,
+    event_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_event_admin),
+) -> EventDeletedOut:
+    """Supprime définitivement un événement et toutes ses données liées.
+
+    Réservé à `super-admin`, `admin` ou `event-admin` de CET événement
+    (`require_event_admin`) ; 404 si l'événement n'existe pas. Sont supprimés
+    dans une seule transaction : paiements, inscriptions, paliers, rôles, puis
+    l'événement lui-même. Le dossier média sur disque est nettoyé ensuite.
+    """
+    check_csrf(request)
+    await _load_event(session, event_id)
+    title = await events_service.delete_event_cascade(session, event_id)
+    settings = request.app.state.settings
+    media_removed = media_service.delete_event_media(settings.upload_dir, event_id)
+    logger.info(
+        "Événement %s (%s) supprimé par %s (médias retirés : %s)",
+        event_id,
+        title,
+        user.id,
+        media_removed,
+    )
+    return EventDeletedOut(ok=True, deleted_event_id=event_id, title=title)
 
 
 @router.post("/events/{event_id}/tiers", response_model=PricingTierOut, status_code=201)

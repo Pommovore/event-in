@@ -147,3 +147,10 @@ export interface ThemeConfig {
   logo_filename?: string | null;
   banner_filename?: string | null;
 }
+
+// Acquittement de `DELETE /admin/events/{id}` : titre conservé pour l'écran de confirmation.
+export interface EventDeleted {
+  ok: boolean;
+  deleted_event_id: string;
+  title: string;
+}
