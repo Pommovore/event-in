@@ -49,11 +49,6 @@ export default function Home() {
     <>
       <ErrorBox message={error} />
       <h2 className="ei-section-title">Événements publics</h2>
-      {user && (
-        <p className="ei-muted" style={{ fontSize: '0.85rem', marginTop: '-0.4rem' }}>
-          Bord rouge : mes événements · Bord bleu : autres événements publics
-        </p>
-      )}
       {data && data.public_events.length === 0 && <p className="ei-muted">Aucun événement publié pour le moment.</p>}
       {data?.public_events.map((event) => (
         <EventCard key={event.id} event={event} mine={myIds.has(event.id)} />
