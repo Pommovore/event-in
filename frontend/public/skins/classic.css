@@ -75,9 +75,10 @@ body {
 .ei-section-title { font-size: 1.4rem; font-weight: 700; margin: 1.75rem 0 0.9rem; color: var(--ei-primary); }
 
 /* Accueil : signalétique « jeu d'échecs » dans une marge gauche dédiée.
-   Le symbole occupe 2 lignes de hauteur (2rem × 2, line-height 1) ; rouge = mon rôle,
-   bleu = non inscrit. Glyphes à 2rem (32 px) = « grand texte » WCAG : contraste ≥ 3:1
-   vérifié sur fond blanc (rouge 3,8:1, bleu 3,7:1). */
+   Le symbole occupe 2 lignes de hauteur (2rem × 2, line-height 1) ; vert = participation
+   validée, orange = invité, doré = paiement en attente, rouge = refusé, blanc = non inscrit.
+   Glyphes à 2rem (32 px) = « grand texte » WCAG : contraste ≥ 3:1 vérifié sur fond blanc
+   (vert 4,5:1, orange 3,1:1, rouge 3,5:1) ; le ∅ blanc est rendu lisible par une ombre. */
 .ei-event-row { display: flex; align-items: stretch; gap: 1rem; }
 .ei-event-symbol {
   flex: 0 0 auto;
@@ -90,8 +91,12 @@ body {
   line-height: 1;
   user-select: none;
 }
-.ei-symbol-mine { color: #ef4444; }
-.ei-symbol-public { color: #3b82f6; }
+/* Participation validée. `.ei-symbol-mine` reste accepté. */
+.ei-symbol-ok, .ei-symbol-mine { color: #15803d; }
+/* Invité (statut `invited` ou rôles `invited-*` seuls). */
+.ei-symbol-invited { color: #ea580c; }
+.ei-symbol-rejected { color: #ef4444; }
+.ei-symbol-public { color: #ffffff; text-shadow: 0 0 3px rgba(15, 23, 42, 0.75); }
 /* Inscription en attente de paiement : couleur du médaillon `.ei-badge-warn`. */
 .ei-symbol-warn { color: #6b4d0b; }
 

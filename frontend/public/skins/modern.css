@@ -9,7 +9,8 @@
  * Classes sémantiques stables :
  *   .ei-page .ei-nav .ei-brand .ei-nav-links .ei-nav-actions
  *   .ei-card .ei-card-title .ei-section-title
- *   .ei-event-row .ei-event-symbol .ei-symbol-mine .ei-symbol-public .ei-symbol-warn
+ *   .ei-event-row .ei-event-symbol .ei-symbol-ok .ei-symbol-mine .ei-symbol-public
+ *   .ei-symbol-invited .ei-symbol-rejected .ei-symbol-warn
  *   .ei-btn-primary .ei-btn-secondary .ei-btn-danger .ei-input .ei-label
  *   .ei-badge .ei-badge-ok .ei-badge-warn .ei-badge-danger .ei-badge-muted
  *   .ei-error .ei-success .ei-muted .ei-table .ei-table-wrap
@@ -90,9 +91,10 @@ body {
 .ei-section-title { font-size: 1.35rem; font-weight: 800; margin: 1.75rem 0 0.9rem; }
 
 /* Accueil : signalétique « jeu d'échecs » dans une marge gauche dédiée.
-   Le symbole occupe 2 lignes de hauteur (2rem × 2, line-height 1) ; rouge = mon rôle,
-   bleu = non inscrit. Glyphes à 2rem (32 px) = « grand texte » WCAG : contraste ≥ 3:1
-   vérifié sur cette surface (rouge 4,4:1, bleu 4,5:1). */
+   Le symbole occupe 2 lignes de hauteur (2rem × 2, line-height 1) ; vert = participation
+   validée, orange = invité, doré = paiement en attente, rouge = refusé, blanc = non inscrit.
+   Glyphes à 2rem (32 px) = « grand texte » WCAG : contraste ≥ 3:1 vérifié sur cette
+   surface (vert 6,6:1, orange 4,6:1, rouge 4,4:1, blanc 13,5:1). */
 .ei-event-row { display: flex; align-items: stretch; gap: 1rem; }
 .ei-event-symbol {
   flex: 0 0 auto;
@@ -105,8 +107,12 @@ body {
   line-height: 1;
   user-select: none;
 }
-.ei-symbol-mine { color: #ef4444; }
-.ei-symbol-public { color: #3b82f6; }
+/* Participation validée : même vert que `.ei-badge-ok`. `.ei-symbol-mine` reste accepté. */
+.ei-symbol-ok, .ei-symbol-mine { color: #34d399; }
+/* Invité (statut `invited` ou rôles `invited-*` seuls). */
+.ei-symbol-invited { color: #f97316; }
+.ei-symbol-rejected { color: #ef4444; }
+.ei-symbol-public { color: #ffffff; }
 /* Inscription en attente de paiement : couleur du médaillon `.ei-badge-warn`. */
 .ei-symbol-warn { color: #fbbf24; }
 

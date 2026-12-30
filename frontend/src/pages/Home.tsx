@@ -31,11 +31,24 @@ function symbolFor(roles: string[], registrationStatus: string | null) {
   return { ...NO_ROLE_SYMBOL, mine: false };
 }
 
+// Couleur du médaillon selon l'état de l'utilisateur sur l'événement :
+// ∅ = non inscrit ; doré = paiement en attente ; orange = invité ; rouge = refusé ;
+// vert = participation validée (confirmé ou rôle actif).
+function toneFor(roles: string[], registrationStatus: string | null, mine: boolean): string {
+  if (!mine) return 'ei-symbol-public';
+  if (registrationStatus === 'pending_payment') return 'ei-symbol-warn';
+  const hasInvitedRole = roles.some((role) => role.startsWith('invited-'));
+  const hasActiveRole = roles.some((role) => !role.startsWith('invited-'));
+  if (registrationStatus === 'invited' || (hasInvitedRole && !hasActiveRole)) {
+    return 'ei-symbol-invited';
+  }
+  if (registrationStatus === 'rejected') return 'ei-symbol-rejected';
+  return 'ei-symbol-ok';
+}
+
 function EventCard({ event }: { event: EventOut }) {
   const symbol = symbolFor(event.my_roles ?? [], event.my_registration_status);
-  // Paiement en attente avec un rôle : forme du rôle mais couleur du médaillon « attention ».
-  const warn = event.my_registration_status === 'pending_payment' && symbol.mine;
-  const tone = warn ? 'ei-symbol-warn' : symbol.mine ? 'ei-symbol-mine' : 'ei-symbol-public';
+  const tone = toneFor(event.my_roles ?? [], event.my_registration_status, symbol.mine);
   return (
     <div className="ei-card ei-event-row">
       <div
