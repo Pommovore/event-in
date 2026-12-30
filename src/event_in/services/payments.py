@@ -32,11 +32,13 @@ def amount_to_cents(payload: dict) -> int:
     """Extrait un montant en centimes depuis un payload HelloAsso.
 
     Enveloppe officielle v5 : `data.amount` entier déjà en centimes ;
-    format plat historique : `amount.amount` décimal en euros.
+    enveloppe `order.amount` de la réponse GET (`{"total": 300, ...}`,
+    entier en centimes) ; format plat historique : `amount.amount`
+    décimal en euros.
     """
     raw = payload.get("amount")
     if isinstance(raw, dict):
-        raw = raw.get("amount")
+        raw = raw.get("amount") if raw.get("amount") is not None else raw.get("total")
     if raw is None:
         return 0
     if isinstance(raw, int):

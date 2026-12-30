@@ -122,8 +122,32 @@ class HelloAssoClient:
         return data
 
     async def get_checkout_intent(self, checkout_id: str) -> dict:
-        """Récupère une intention de paiement (vérification de secours au retour)."""
+        """Récupère une intention de paiement (vérification de secours au retour).
+
+        La réponse v5 réelle est imbriquée :
+        `{"id": ..., "order": {"id": ..., "amount": {...}, "payments": [...]}}`
+        sans `state`/`paymentDetails`/`amount`/`orderId` à la racine. On remonte
+        ces champs à la racine pour que les appelants (payment_status,
+        payment_return) fonctionnent sans modification.
+        """
         path = (
             f"/v5/organizations/{self._settings.helloasso_org_slug}/checkout-intents/{checkout_id}"
         )
-        return await self._request("GET", path)
+        data = await self._request("GET", path)
+        if isinstance(order := data.get("order"), dict):
+            payments = order.get("payments")
+            if (
+                "state" not in data
+                and isinstance(payments, list)
+                and payments
+                and isinstance(payments[0], dict)
+                and "state" in payments[0]
+            ):
+                data["state"] = payments[0]["state"]
+            if "paymentDetails" not in data and payments:
+                data["paymentDetails"] = payments
+            if "amount" not in data and "amount" in order:
+                data["amount"] = order["amount"]
+            if "orderId" not in data and "id" in order:
+                data["orderId"] = order["id"]
+        return data

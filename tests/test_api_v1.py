@@ -350,6 +350,71 @@ async def test_pay_and_payment_status_json(client, db_session) -> None:
     assert status["amount_paid_cents"] == 1500
 
 
+async def test_payment_status_confirms_v5_nested_intent(client, db_session) -> None:
+    """Réponse GET v5 réelle (imbriquée sous `order`) : la vérification de secours confirme.
+
+    Payload exact observé en Sandbox sur `GET .../checkout-intents/332333` :
+    ni `state`, ni `paymentDetails`, ni `amount`, ni `orderId` à la racine.
+    """
+    from event_in.models.events import EventPricingTier
+
+    root = await verify_user(client, db_session, "root@example.com", "super-admin")
+    event = await make_event(db_session, root.id, "pay-v5")
+    tier = EventPricingTier(event_id=event.id, name="Plein", price_cents=300)
+    db_session.add(tier)
+    await db_session.commit()
+
+    await api_user(client, db_session, "bob@example.com", "user")
+    csrf = await api_csrf(client)
+    resp = await client.post(
+        "/api/v1/events/pay-v5/register",
+        json={"pricing_tier_id": str(tier.id), "answers": {}},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "pending_payment"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/oauth2/token":
+            return httpx.Response(200, json={"access_token": "***", "expires_in": 300})
+        if path == "/v5/organizations/test-org/checkout-intents" and request.method == "POST":
+            return httpx.Response(
+                200,
+                json={
+                    "id": 332333,
+                    "redirectUrl": "https://www.helloasso-sandbox.com/compagnons/checkout?id=332333",
+                },
+            )
+        if path == "/v5/organizations/test-org/checkout-intents/332333":
+            return httpx.Response(
+                200,
+                json={
+                    "id": 332333,
+                    "order": {
+                        "id": 106927,
+                        "amount": {"total": 300, "vat": 0, "discount": 0},
+                        "payments": [{"id": 79636, "amount": 300, "state": "Authorized"}],
+                    },
+                },
+            )
+        return httpx.Response(404)
+
+    client.app.state.http_transport = httpx.MockTransport(handler)
+    resp = await client.post("/api/v1/events/pay-v5/pay", headers={"X-CSRF-Token": csrf})
+    assert resp.status_code == 200
+    assert resp.json()["checkout_id"] == "332333"
+
+    resp = await client.get(
+        "/api/v1/events/pay-v5/payment/status", params={"checkout_intent_id": "332333"}
+    )
+    assert resp.status_code == 200
+    status = resp.json()
+    assert status["registration_status"] == "confirmed"
+    assert status["payment_status"] == "authorized"
+    assert status["amount_paid_cents"] == 300
+
+
 async def test_pay_json_returns_502_when_helloasso_unreachable(client, db_session) -> None:
     """`POST /api/v1/events/{slug}/pay` avec HelloAsso injoignable -> 502 propre (pas de 500)."""
     from event_in.models.events import EventPricingTier

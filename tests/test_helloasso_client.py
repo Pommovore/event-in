@@ -8,6 +8,7 @@ import pytest
 
 from event_in.config import Settings
 from event_in.payments.helloasso import HelloAssoClient, HelloAssoError
+from event_in.services.payments import amount_to_cents
 
 
 def _settings() -> Settings:
@@ -121,6 +122,93 @@ async def test_create_checkout_intent_keeps_legacy_response() -> None:
     data = await _create(client)
     assert data["checkoutIntentId"] == "CI-7"
     assert data["checkoutUrl"] == "https://x.test/checkout/CI-7"
+
+
+# ---------------------------------------------------------------- Lecture (GET)
+
+V5_GET_INTENT = {
+    "id": 332333,
+    "order": {
+        "id": 106927,
+        "amount": {"total": 300, "vat": 0, "discount": 0},
+        "payments": [{"id": 79636, "amount": 300, "state": "Authorized"}],
+    },
+}
+
+
+def _get_transport(response: dict) -> httpx.MockTransport:
+    """Transport factice : OAuth2 + GET d'une intention (réponse paramétrée)."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/oauth2/token":
+            return httpx.Response(200, json={"access_token": "***", "expires_in": 300})
+        if request.url.path == "/v5/organizations/test-org/checkout-intents/332333":
+            return httpx.Response(200, json=response)
+        return httpx.Response(404)
+
+    return httpx.MockTransport(handler)
+
+
+async def test_get_checkout_intent_normalizes_v5_nested_order() -> None:
+    """Réponse v5 réelle imbriquée : state/paymentDetails/amount/orderId remontés à la racine."""
+    client = HelloAssoClient(_settings(), transport=_get_transport(V5_GET_INTENT))
+    data = await client.get_checkout_intent("332333")
+
+    assert data["id"] == 332333
+    assert data["state"] == "Authorized"
+    assert data["paymentDetails"] == [{"id": 79636, "amount": 300, "state": "Authorized"}]
+    assert data["amount"] == {"total": 300, "vat": 0, "discount": 0}
+    assert data["orderId"] == 106927
+
+
+async def test_get_checkout_intent_keeps_flat_response() -> None:
+    """Une réponse déjà plate (avec `state` à la racine, sans `order`) est inchangée."""
+    flat = {
+        "id": 1,
+        "state": "Paid",
+        "amount": {"amount": 15.0},
+        "orderId": 555,
+        "paymentDetails": [{"id": 999}],
+    }
+    client = HelloAssoClient(_settings(), transport=_get_transport(flat))
+    data = await client.get_checkout_intent("332333")
+    assert data == flat
+
+
+async def test_get_checkout_intent_does_not_overwrite_existing_state() -> None:
+    """Un `state` déjà présent à la racine n'est jamais écrasé par celui du paiement."""
+    response = {
+        "id": 332333,
+        "state": "Paid",
+        "order": {
+            "id": 1,
+            "amount": {"total": 300},
+            "payments": [{"id": 7, "state": "Authorized"}],
+        },
+    }
+    client = HelloAssoClient(_settings(), transport=_get_transport(response))
+    data = await client.get_checkout_intent("332333")
+    assert data["state"] == "Paid"
+    assert data["orderId"] == 1
+
+
+async def test_get_checkout_intent_order_without_payments() -> None:
+    """Un `order` sans `payments` ne lève rien : pas de `state`/`paymentDetails` inventés."""
+    response = {"id": 332333, "order": {"id": 42, "amount": {"total": 300}}}
+    client = HelloAssoClient(_settings(), transport=_get_transport(response))
+    data = await client.get_checkout_intent("332333")
+    assert "state" not in data
+    assert "paymentDetails" not in data
+    assert data["amount"] == {"total": 300}
+    assert data["orderId"] == 42
+
+
+def test_amount_to_cents_v5_envelopes() -> None:
+    """`amount_to_cents` accepte l'entier v5, l'enveloppe `order.amount.total` et le plat euros."""
+    assert amount_to_cents({"amount": 1500}) == 1500
+    assert amount_to_cents({"amount": {"total": 300, "vat": 0, "discount": 0}}) == 300
+    assert amount_to_cents({"amount": {"amount": 15.0}}) == 1500
+    assert amount_to_cents({}) == 0
 
 
 async def test_request_logs_warning_on_http_error(caplog) -> None:
