@@ -10,7 +10,7 @@
   --ei-surface: #ffffff;
   --ei-surface-2: #eef1f6;
   --ei-text: #16233a;
-  --ei-muted: #55627a;
+  --ei-muted: #55627a; /* contraste 6,2:1 sur blanc, 5,7:1 sur fond — WCAG AA OK */
   --ei-primary: #1d3f72;
   --ei-primary-text: #ffffff;
   --ei-accent: #47597a;
@@ -73,9 +73,24 @@ body {
 .ei-card-title { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.35rem; color: var(--ei-primary); }
 .ei-section-title { font-size: 1.4rem; font-weight: 700; margin: 1.75rem 0 0.9rem; color: var(--ei-primary); }
 
-/* Accueil : indicateur d'appartenance (rouge = mes événements, bleu = autres publics). */
-.ei-card-mine { border-left: 10px solid #ef4444 !important; }
-.ei-card-public { border-left: 10px solid #3b82f6 !important; }
+/* Accueil : signalétique « jeu d'échecs » dans une marge gauche dédiée.
+   Le symbole occupe 2 lignes de hauteur (2rem × 2, line-height 1) ; rouge = mon rôle,
+   bleu = non inscrit. Glyphes à 2rem (32 px) = « grand texte » WCAG : contraste ≥ 3:1
+   vérifié sur fond blanc (rouge 3,8:1, bleu 3,7:1). */
+.ei-event-row { display: flex; align-items: stretch; gap: 1rem; }
+.ei-event-symbol {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 4rem;
+  font-size: 2rem;
+  line-height: 1;
+  user-select: none;
+}
+.ei-symbol-mine { color: #ef4444; }
+.ei-symbol-public { color: #3b82f6; }
 
 .ei-btn-primary, .ei-btn-secondary, .ei-btn-danger {
   display: inline-flex;
@@ -83,6 +98,7 @@ body {
   gap: 0.45rem;
   border-radius: var(--ei-radius);
   padding: 0.5rem 1rem;
+  min-height: 42px; /* cible tactile confortable (WCAG 2.5.5) */
   font-weight: 700;
   font-size: 0.92rem;
   cursor: pointer;
@@ -105,6 +121,7 @@ body {
   border: 2px solid var(--ei-border);
   border-radius: var(--ei-radius);
   padding: 0.5rem 0.6rem;
+  min-height: 42px; /* cible tactile confortable */
   font-family: inherit;
 }
 .ei-input:focus { outline: 2px solid var(--ei-primary); outline-offset: 1px; }
@@ -154,3 +171,22 @@ body {
   vertical-align: top;
 }
 .ei-table th { color: var(--ei-primary); font-weight: 700; }
+
+/* Tables : défilement horizontal sur petit écran plutôt qu'écrasement des colonnes. */
+.ei-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ei-table-wrap .ei-table { min-width: 640px; }
+
+/* Responsive mobile : navigation qui passe à la ligne proprement, cibles tactiles ≥ 42 px. */
+@media (max-width: 640px) {
+  .ei-page { padding-left: 1rem; padding-right: 1rem; }
+  .ei-nav { gap: 0.5rem 0.9rem; }
+  .ei-nav-actions { margin-left: 0; }
+  .ei-nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 42px;
+  }
+  .ei-event-row { gap: 0.75rem; }
+  .ei-event-symbol { min-width: 2.25rem; min-height: 3.5rem; font-size: 1.75rem; }
+}

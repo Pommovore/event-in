@@ -111,39 +111,41 @@ export default function AdminRegistrations() {
             <Download size={15} /> Export CSV
           </button>
         </div>
-        <table className="ei-table">
-          <thead>
-            <tr>
-              <th>Email</th>
-              <th>Rôles</th>
-              <th>Statut</th>
-              <th>Du / Payé</th>
-              <th>Décision</th>
-              <th>Rôles (attribution)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>{row.email ?? '—'}<div className="ei-muted">{row.display_name ?? ''}</div></td>
-                <td>{row.roles.map((role) => <Badge key={role} tone="ei-badge-muted">{role}</Badge>)}</td>
-                <td><RegistrationBadge status={row.status} /></td>
-                <td>{price(row.amount_due_cents)} / {price(row.amount_paid_cents)}</td>
-                <td>
-                  <button className="ei-btn-primary" onClick={() => void run(() => api.post(`/admin/events/${id}/registrations/${row.id}/decision`, { decision: 'confirmed' }), 'Inscription validée.')}>
-                    Valider
-                  </button>{' '}
-                  <button className="ei-btn-danger" onClick={() => void run(() => api.post(`/admin/events/${id}/registrations/${row.id}/decision`, { decision: 'rejected' }), 'Inscription refusée.')}>
-                    Refuser
-                  </button>
-                </td>
-                <td>
-                  <RoleActions eventId={id!} row={row} onDone={load} onError={setError} />
-                </td>
+        <div className="ei-table-wrap">
+          <table className="ei-table">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Rôles</th>
+                <th>Statut</th>
+                <th>Du / Payé</th>
+                <th>Décision</th>
+                <th>Rôles (attribution)</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.email ?? '—'}<div className="ei-muted">{row.display_name ?? ''}</div></td>
+                  <td>{row.roles.map((role) => <Badge key={role} tone="ei-badge-muted">{role}</Badge>)}</td>
+                  <td><RegistrationBadge status={row.status} /></td>
+                  <td>{price(row.amount_due_cents)} / {price(row.amount_paid_cents)}</td>
+                  <td>
+                    <button className="ei-btn-primary" onClick={() => void run(() => api.post(`/admin/events/${id}/registrations/${row.id}/decision`, { decision: 'confirmed' }), 'Inscription validée.')}>
+                      Valider
+                    </button>{' '}
+                    <button className="ei-btn-danger" onClick={() => void run(() => api.post(`/admin/events/${id}/registrations/${row.id}/decision`, { decision: 'rejected' }), 'Inscription refusée.')}>
+                      Refuser
+                    </button>
+                  </td>
+                  <td>
+                    <RoleActions eventId={id!} row={row} onDone={load} onError={setError} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {rows.length === 0 && <p className="ei-muted">Aucun participant pour le moment.</p>}
       </div>
     </>

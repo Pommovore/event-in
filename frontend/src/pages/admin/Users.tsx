@@ -43,22 +43,24 @@ export default function AdminUsers() {
       <ErrorBox message={error} />
       <SuccessBox message={notice} />
       <div className="ei-card">
-        <table className="ei-table">
-          <thead>
-            <tr>
-              <th>Email</th>
-              <th>Nom affiché</th>
-              <th>Rôle</th>
-              <th>Actif</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((target) => (
-              <UserRow key={target.id} target={target} isSuper={isSuper} onPatch={patch} />
-            ))}
-          </tbody>
-        </table>
+        <div className="ei-table-wrap">
+          <table className="ei-table">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Nom affiché</th>
+                <th>Rôle</th>
+                <th>Actif</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((target) => (
+                <UserRow key={target.id} target={target} isSuper={isSuper} onPatch={patch} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </>
   );

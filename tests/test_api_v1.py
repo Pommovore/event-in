@@ -201,6 +201,30 @@ async def test_create_event_by_admin_is_published(client, db_session) -> None:
     assert resp.json()["status"] == "published"
 
 
+async def test_list_events_exposes_my_roles(client, db_session) -> None:
+    """`GET /api/v1/events` renseigne `my_roles` (rôles de l'appelant), vide si anonyme."""
+    bob = await api_user(client, db_session, "bob@example.com", "user")
+    with_roles = await make_event(db_session, bob.id, "avec-roles")
+    await make_event(db_session, bob.id, "sans-roles")
+    await grant_event_role(db_session, with_roles.id, bob.id, "crew")
+    await grant_event_role(db_session, with_roles.id, bob.id, "volunteer")
+
+    resp = await client.get("/api/v1/events")
+    assert resp.status_code == 200
+    by_slug = {e["slug"]: e for e in resp.json()["public_events"]}
+    assert sorted(by_slug["avec-roles"]["my_roles"]) == ["crew", "volunteer"]
+    assert by_slug["sans-roles"]["my_roles"] == []
+
+    # Anonyme (déconnexion) : la liste reste publique, `my_roles` est vide partout.
+    csrf = await api_csrf(client)
+    assert (
+        await client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
+    ).status_code == 200
+    resp = await client.get("/api/v1/events")
+    assert resp.status_code == 200
+    assert all(event["my_roles"] == [] for event in resp.json()["public_events"])
+
+
 async def test_event_detail_json(client, db_session) -> None:
     """Détail JSON : paliers actifs, `form_schema`, thème assaini, inscription nulle si anonyme."""
     from event_in.models.events import EventPricingTier

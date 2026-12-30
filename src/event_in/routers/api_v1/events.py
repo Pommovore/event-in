@@ -56,7 +56,7 @@ def _active_tiers(event: Event) -> list[EventPricingTier]:
 async def _event_outs(
     session: AsyncSession, events: list[Event], current_user: User | None
 ) -> list[EventOut]:
-    """Sérialise des événements avec comptage des places actives et rôle d'organisateur."""
+    """Sérialise des événements avec comptage des places actives et rôles de l'appelant."""
     counts = dict(
         (
             await session.execute(
@@ -69,25 +69,26 @@ async def _event_outs(
             )
         ).all()
     )
-    organized: set = set()
+    # Une seule requête groupée : tous les rôles de l'appelant sur les événements retournés.
+    roles_by_event: dict = {}
     if current_user is not None and events:
-        organized = set(
-            (
-                await session.execute(
-                    select(EventUserRole.event_id).where(
-                        EventUserRole.user_id == current_user.id,
-                        EventUserRole.role == "event-admin",
-                        EventUserRole.event_id.in_([event.id for event in events]),
-                    )
+        for event_id, role in (
+            await session.execute(
+                select(EventUserRole.event_id, EventUserRole.role).where(
+                    EventUserRole.user_id == current_user.id,
+                    EventUserRole.event_id.in_([event.id for event in events]),
                 )
-            ).scalars()
-        )
+            )
+        ).all():
+            roles_by_event.setdefault(event_id, []).append(role)
     results = []
     for event in events:
         out = EventOut.model_validate(event)
         out.active_registrations_count = counts.get(event.id, 0)
+        my_roles = roles_by_event.get(event.id, [])
+        out.my_roles = my_roles
         out.is_organized_by_me = current_user is not None and (
-            event.created_by == current_user.id or event.id in organized
+            event.created_by == current_user.id or "event-admin" in my_roles
         )
         results.append(out)
     return results

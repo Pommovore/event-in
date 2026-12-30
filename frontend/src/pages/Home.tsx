@@ -6,24 +6,54 @@ import { useAuth } from '../auth/AuthContext';
 import { useEffect, useState } from 'react';
 import { dateTime, ErrorBox, EventStatusBadge, errorMessage } from '../ui';
 
-function EventCard({ event, mine }: { event: EventOut; mine?: boolean }) {
-  const tone = mine ? 'ei-card-mine' : 'ei-card-public';
+// Signalétique « jeu d'échecs » : priorité event-admin > crew > volunteer > attendee
+// (les rôles `invited-<statut>` sont mappés sur leur rôle de base) ; sans rôle = non inscrit.
+const EVENT_SYMBOLS: Record<string, { glyph: string; label: string }> = {
+  'event-admin': { glyph: '♚', label: "Administrateur de l'événement" },
+  crew: { glyph: '♛', label: 'Équipe organisatrice' },
+  volunteer: { glyph: '♞', label: 'Bénévole' },
+  attendee: { glyph: '♟', label: 'Participant' },
+};
+const NO_ROLE_SYMBOL = { glyph: '∅', label: 'Non inscrit' };
+const ROLE_PRIORITY = ['event-admin', 'crew', 'volunteer', 'attendee'];
+
+function symbolFor(roles: string[]) {
+  const base = roles.map((role) => role.replace(/^invited-/, ''));
+  for (const role of ROLE_PRIORITY) {
+    if (base.includes(role)) return { ...EVENT_SYMBOLS[role], mine: true };
+  }
+  return { ...NO_ROLE_SYMBOL, mine: false };
+}
+
+function EventCard({ event }: { event: EventOut }) {
+  const symbol = symbolFor(event.my_roles ?? []);
   return (
-    <div className={`ei-card ${tone}`} style={{ marginBottom: '0.9rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <div>
-          <h3 className="ei-card-title">
-            <Link to={`/events/${event.slug}`} style={{ textDecoration: 'none' }}>
-              {event.title}
-            </Link>
-          </h3>
-          <div className="ei-muted">
-            <CalendarDays size={14} style={{ verticalAlign: '-2px' }} /> {dateTime(event.starts_at)}
+    <div className="ei-card ei-event-row">
+      <div
+        className={`ei-event-symbol ${symbol.mine ? 'ei-symbol-mine' : 'ei-symbol-public'}`}
+        aria-label={symbol.label}
+        title={symbol.label}
+      >
+        {symbol.glyph}
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div
+          style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}
+        >
+          <div>
+            <h3 className="ei-card-title">
+              <Link to={`/events/${event.slug}`} style={{ textDecoration: 'none' }}>
+                {event.title}
+              </Link>
+            </h3>
+            <div className="ei-muted">
+              <CalendarDays size={14} style={{ verticalAlign: '-2px' }} /> {dateTime(event.starts_at)}
+            </div>
+            {event.description && <p style={{ margin: '0.5rem 0 0' }}>{event.description}</p>}
           </div>
-          {event.description && <p style={{ margin: '0.5rem 0 0' }}>{event.description}</p>}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'flex-start' }}>
-          <EventStatusBadge status={event.status} />
+          <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+            <EventStatusBadge status={event.status} />
+          </div>
         </div>
       </div>
     </div>
@@ -39,7 +69,6 @@ export default function Home() {
     api.get<EventList>('/events').then(setData).catch((e) => setError(errorMessage(e)));
   }, [user]);
 
-  const myIds = new Set((data?.my_events ?? []).map((event) => event.id));
   // Seconde section : uniquement mes événements non publics (privés, en attente, etc.).
   const myNonPublicEvents = (data?.my_events ?? []).filter(
     (event) => !(data?.public_events ?? []).some((publicEvent) => publicEvent.id === event.id)
@@ -51,13 +80,13 @@ export default function Home() {
       <h2 className="ei-section-title">Événements publics</h2>
       {data && data.public_events.length === 0 && <p className="ei-muted">Aucun événement publié pour le moment.</p>}
       {data?.public_events.map((event) => (
-        <EventCard key={event.id} event={event} mine={myIds.has(event.id)} />
+        <EventCard key={event.id} event={event} />
       ))}
       {user && myNonPublicEvents.some((event) => event.visibility === 'private' && event.is_organized_by_me) && (
         <>
           <h2 className="ei-section-title">Mes événements privés</h2>
           {myNonPublicEvents.map((event) => (
-            <EventCard key={event.id} event={event} mine />
+            <EventCard key={event.id} event={event} />
           ))}
         </>
       )}

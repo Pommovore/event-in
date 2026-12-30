@@ -32,6 +32,7 @@ export interface EventOut {
   max_registrations: number | null;
   active_registrations_count: number;
   is_organized_by_me: boolean;
+  my_roles: string[];
 }
 
 export interface PricingTier {

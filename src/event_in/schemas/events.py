@@ -27,7 +27,8 @@ class EventOut(BaseModel):
 
     Champs calculés (renseignés par les routes, défauts neutres sinon) :
     `active_registrations_count` (inscriptions `confirmed`/`pending_payment`/
-    `pending_validation`) et `is_organized_by_me` (créateur ou `event-admin`).
+    `pending_validation`), `is_organized_by_me` (créateur ou `event-admin`) et
+    `my_roles` (rôles `event_user_roles` de l'appelant sur l'événement, vide si anonyme).
     """
 
     model_config = ConfigDict(from_attributes=True)
@@ -48,6 +49,7 @@ class EventOut(BaseModel):
     max_registrations: int | None = None
     active_registrations_count: int = 0
     is_organized_by_me: bool = False
+    my_roles: list[str] = []
 
 
 class EventListOut(BaseModel):

@@ -315,7 +315,7 @@ et habiller les classes sémantiques stables :
 ```
 .ei-page .ei-nav .ei-brand .ei-nav-links .ei-nav-actions
 .ei-card .ei-card-title .ei-section-title
-.ei-card-mine .ei-card-public (bord gauche rouge = mes événements, bleu = autres publics)
+.ei-event-row .ei-event-symbol .ei-symbol-mine .ei-symbol-public (signalétique échecs : rouge = mon rôle, bleu = non inscrit)
 .ei-btn-primary .ei-btn-secondary .ei-btn-danger .ei-input .ei-label
 .ei-badge .ei-badge-ok .ei-badge-warn .ei-badge-danger .ei-badge-muted
 .ei-error .ei-success .ei-muted .ei-table

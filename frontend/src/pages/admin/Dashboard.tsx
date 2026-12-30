@@ -32,33 +32,35 @@ export default function AdminDashboard() {
         </div>
       )}
       <div className="ei-card">
-        <table className="ei-table">
-          <thead>
-            <tr>
-              <th>Événement</th>
-              <th>Statut</th>
-              <th>Début</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.events.map((event) => (
-              <tr key={event.id}>
-                <td>
-                  <Link to={`/events/${event.slug}`}>{event.title}</Link>
-                </td>
-                <td><EventStatusBadge status={event.status} /></td>
-                <td>{dateTime(event.starts_at)}</td>
-                <td style={{ textAlign: 'right' }}>
-                  <Link to={`/admin/events/${event.id}/edit`} className="ei-btn-secondary">Éditer</Link>{' '}
-                  <Link to={`/admin/events/${event.id}/registrations`} className="ei-btn-secondary">
-                    Participants
-                  </Link>
-                </td>
+        <div className="ei-table-wrap">
+          <table className="ei-table">
+            <thead>
+              <tr>
+                <th>Événement</th>
+                <th>Statut</th>
+                <th>Début</th>
+                <th></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.events.map((event) => (
+                <tr key={event.id}>
+                  <td>
+                    <Link to={`/events/${event.slug}`}>{event.title}</Link>
+                  </td>
+                  <td><EventStatusBadge status={event.status} /></td>
+                  <td>{dateTime(event.starts_at)}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <Link to={`/admin/events/${event.id}/edit`} className="ei-btn-secondary">Éditer</Link>{' '}
+                    <Link to={`/admin/events/${event.id}/registrations`} className="ei-btn-secondary">
+                      Participants
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {data.events.length === 0 && <p className="ei-muted">Aucun événement géré.</p>}
       </div>
     </>
