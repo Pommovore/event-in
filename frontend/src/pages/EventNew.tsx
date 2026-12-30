@@ -15,6 +15,7 @@ export default function EventNew() {
   const [visibility, setVisibility] = useState('public');
   const [tierName, setTierName] = useState('');
   const [tierPriceEur, setTierPriceEur] = useState('');
+  const [maxRegistrations, setMaxRegistrations] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,6 +35,7 @@ export default function EventNew() {
         body.tier_name = tierName.trim();
         body.tier_price_cents = Math.round(parseFloat(tierPriceEur.replace(',', '.')) * 100 || 0);
       }
+      body.max_registrations = maxRegistrations.trim() ? parseInt(maxRegistrations, 10) : null;
       const created = await api.post<EventOut>('/events', body);
       navigate(`/events/${created.slug}`);
     } catch (e) {
@@ -68,6 +70,15 @@ export default function EventNew() {
         <input className="ei-input" value={tierName} onChange={(e) => setTierName(e.target.value)} placeholder="Plein tarif" />
         <label className="ei-label">Prix du palier (€)</label>
         <input className="ei-input" value={tierPriceEur} onChange={(e) => setTierPriceEur(e.target.value)} placeholder="15,00" />
+        <label className="ei-label">Limite d'inscrits (vide = illimité)</label>
+        <input
+          className="ei-input"
+          type="number"
+          min="1"
+          value={maxRegistrations}
+          onChange={(e) => setMaxRegistrations(e.target.value)}
+          placeholder="Illimité"
+        />
         <div style={{ marginTop: '1rem' }}>
           <button className="ei-btn-primary" disabled={busy}>
             {busy ? 'Envoi…' : 'Proposer l’événement'}

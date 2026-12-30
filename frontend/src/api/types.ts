@@ -29,6 +29,9 @@ export interface EventOut {
   manual_validation_only: boolean;
   created_at: string;
   updated_at: string;
+  max_registrations: number | null;
+  active_registrations_count: number;
+  is_organized_by_me: boolean;
 }
 
 export interface PricingTier {

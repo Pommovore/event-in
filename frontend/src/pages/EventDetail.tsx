@@ -136,6 +136,11 @@ export default function EventDetailPage() {
   const reg = data.registration;
   const remaining = reg ? reg.amount_due_cents - reg.amount_paid_cents : 0;
   const canPay = Boolean(user && reg && remaining > 0 && ['pending_payment', 'invited'].includes(reg.status));
+  const capacity = data.event.max_registrations;
+  const isFull = capacity !== null && event.active_registrations_count >= capacity;
+  const hasActiveRegistration = Boolean(
+    reg && ['confirmed', 'pending_payment', 'pending_validation'].includes(reg.status)
+  );
   const banner = data.theme_config.banner_filename
     ? mediaUrl(event.id, data.theme_config.banner_filename)
     : null;
@@ -166,6 +171,17 @@ export default function EventDetailPage() {
               {dateTime(event.starts_at)} · {event.visibility === 'public' ? 'Public' : 'Privé'}{' '}
               <EventStatusBadge status={event.status} />
             </div>
+            {capacity !== null && (
+              <p style={{ margin: '0.4rem 0 0' }}>
+                {isFull ? (
+                  <span className="ei-badge ei-badge-danger">Complet</span>
+                ) : (
+                  <span className="ei-badge ei-badge-muted">
+                    Places : {event.active_registrations_count} / {capacity}
+                  </span>
+                )}
+              </p>
+            )}
           </div>
         </div>
         {event.description && <p style={{ whiteSpace: 'pre-wrap' }}>{event.description}</p>}
@@ -224,8 +240,17 @@ export default function EventDetailPage() {
             />
           ))}
           <div style={{ marginTop: '1rem' }}>
-            <button className="ei-btn-primary" disabled={busy}>
-              {busy ? 'Envoi…' : reg ? 'Mettre à jour mon inscription' : "S'inscrire"}
+            <button
+              className="ei-btn-primary"
+              disabled={busy || (isFull && !hasActiveRegistration)}
+            >
+              {busy
+                ? 'Envoi…'
+                : isFull && !hasActiveRegistration
+                  ? 'Événement complet'
+                  : reg
+                    ? 'Mettre à jour mon inscription'
+                    : "S'inscrire"}
             </button>
           </div>
         </form>

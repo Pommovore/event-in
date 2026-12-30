@@ -40,6 +40,7 @@ export default function AdminEventEdit() {
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [manualValidation, setManualValidation] = useState(false);
+  const [maxRegistrations, setMaxRegistrations] = useState('');
 
   // Éditeur de formulaire dynamique
   const [fields, setFields] = useState<DraftField[]>([]);
@@ -62,6 +63,7 @@ export default function AdminEventEdit() {
       setStartsAt(data.event.starts_at ? toLocalInput(data.event.starts_at) : '');
       setEndsAt(data.event.ends_at ? toLocalInput(data.event.ends_at) : '');
       setManualValidation(data.event.manual_validation_only);
+      setMaxRegistrations(data.event.max_registrations === null ? '' : String(data.event.max_registrations));
       setFields((data.form_schema as unknown as Record<string, unknown>[]).map(toDraft));
       setPrimaryColor(data.theme_config.primary_color ?? '');
       setBgColor(data.theme_config.bg_color ?? '');
@@ -91,6 +93,7 @@ export default function AdminEventEdit() {
         starts_at: startsAt ? new Date(startsAt).toISOString() : null,
         ends_at: endsAt ? new Date(endsAt).toISOString() : null,
         manual_validation_only: manualValidation,
+        max_registrations: maxRegistrations.trim() ? parseInt(maxRegistrations, 10) : null,
         expected_updated_at: detail!.event.updated_at,
       });
       setNotice('Informations enregistrées.');
@@ -211,6 +214,15 @@ export default function AdminEventEdit() {
           <input type="checkbox" checked={manualValidation} onChange={(e) => setManualValidation(e.target.checked)} style={{ width: 'auto' }} />
           Validation manuelle uniquement (refuser le paiement automatique)
         </label>
+        <label className="ei-label">Limite d'inscrits (vide = illimité)</label>
+        <input
+          className="ei-input"
+          type="number"
+          min="1"
+          value={maxRegistrations}
+          onChange={(e) => setMaxRegistrations(e.target.value)}
+          placeholder="Illimité"
+        />
         <div style={{ marginTop: '1rem' }}>
           <button className="ei-btn-primary" disabled={conflict}>
             <Save size={15} /> Enregistrer

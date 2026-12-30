@@ -53,12 +53,9 @@ export default function Home() {
       {data?.public_events.map((event) => (
         <EventCard key={event.id} event={event} mine={myIds.has(event.id)} />
       ))}
-      {user && (
+      {user && myNonPublicEvents.some((event) => event.visibility === 'private' && event.is_organized_by_me) && (
         <>
-          <h2 className="ei-section-title">Mes événements - privés</h2>
-          {data && myNonPublicEvents.length === 0 && (
-            <p className="ei-muted">Aucun événement privé ou en attente vous concernant.</p>
-          )}
+          <h2 className="ei-section-title">Mes événements privés</h2>
           {myNonPublicEvents.map((event) => (
             <EventCard key={event.id} event={event} mine />
           ))}
