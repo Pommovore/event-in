@@ -45,6 +45,12 @@ export interface PricingTier {
   sort_order: number;
 }
 
+// Palier tarifaire fourni à la création d'événement (prix en centimes).
+export interface PricingTierInput {
+  name: string;
+  price_cents: number;
+}
+
 export interface FormField {
   key: string;
   label: string;

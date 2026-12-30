@@ -62,8 +62,35 @@ class EventListOut(BaseModel):
     my_events: list[EventOut]
 
 
+class PricingTierCreate(BaseModel):
+    """Palier tarifaire fourni à la création d'événement. Prix en centimes."""
+
+    name: str
+    price_cents: int = 0
+
+    @field_validator("name")
+    @classmethod
+    def _name_required(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("le nom du palier est requis")
+        return value
+
+    @field_validator("price_cents")
+    @classmethod
+    def _price_non_negative(cls, value: int) -> int:
+        if value < 0:
+            raise ValueError("le prix ne peut pas être négatif")
+        return value
+
+
 class EventCreateRequest(BaseModel):
-    """Proposition d'événement (JSON). Prix de palier en centimes."""
+    """Proposition d'événement (JSON). Prix de palier en centimes.
+
+    `pricing_tiers` (0, 1 ou plusieurs paliers) prime sur les champs unitaires
+    hérités `tier_name`/`tier_price_cents`, conservés pour la rétrocompatibilité.
+    Liste vide (ou absence de palier) : événement gratuit, aucun palier créé.
+    """
 
     title: str
     description: str = ""
@@ -73,6 +100,7 @@ class EventCreateRequest(BaseModel):
     tier_name: str | None = None
     tier_price_cents: int = 0
     max_registrations: int | None = None
+    pricing_tiers: list[PricingTierCreate] | None = None
 
     @field_validator("title")
     @classmethod

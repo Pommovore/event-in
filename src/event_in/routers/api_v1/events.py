@@ -202,12 +202,21 @@ async def create_event(
     if events_service.is_platform_admin(user):
         await events_service.assign_event_role(session, event.id, user.id, "event-admin", user.id)
 
-    if body.tier_name and body.tier_name.strip():
+    # Paliers : `pricing_tiers` (0, 1 ou plusieurs) prime ; à défaut, l'ancien champ
+    # unitaire `tier_name` est rétro-traduit en palier unique. Liste vide -> gratuit.
+    if body.pricing_tiers is not None:
+        tiers = [(t.name, t.price_cents) for t in body.pricing_tiers]
+    elif body.tier_name and body.tier_name.strip():
+        tiers = [(body.tier_name.strip(), body.tier_price_cents)]
+    else:
+        tiers = []
+    for sort_order, (tier_name, tier_price_cents) in enumerate(tiers):
         session.add(
             EventPricingTier(
                 event_id=event.id,
-                name=body.tier_name.strip(),
-                price_cents=body.tier_price_cents,
+                name=tier_name,
+                price_cents=tier_price_cents,
+                sort_order=sort_order,
             )
         )
 
