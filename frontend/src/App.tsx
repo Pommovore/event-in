@@ -62,7 +62,7 @@ function Nav() {
         </NavLink>
         {user && (
           <NavLink to="/events/new">
-            <CalendarPlus size={15} /> Proposer
+            <CalendarPlus size={15} /> Nouvel élément
           </NavLink>
         )}
         {isConsole && (

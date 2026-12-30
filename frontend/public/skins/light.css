@@ -133,9 +133,17 @@ body {
   transition: filter 120ms ease, transform 120ms ease;
 }
 .ei-btn-primary { background: var(--ei-primary); color: var(--ei-primary-text); }
-.ei-btn-secondary { background: var(--ei-surface); color: var(--ei-text); border-color: var(--ei-border); }
+/* Boutons secondaires (« Admin », « Éditer ») : couleurs fixes, indépendantes de
+   `--ei-text` (surchargé par theme_config en décoration locale) et de la règle
+   globale `a { color: inherit }`. */
+.ei-btn-secondary, a.ei-btn-secondary {
+  background: #f1f5f9;
+  color: #0f172a !important;
+  border: 1px solid #94a3b8;
+}
 .ei-btn-danger { background: #dc2626; color: #fff; }
-.ei-btn-primary:hover, .ei-btn-secondary:hover, .ei-btn-danger:hover { filter: brightness(1.12); }
+.ei-btn-primary:hover, .ei-btn-danger:hover { filter: brightness(1.12); }
+.ei-btn-secondary:hover, a.ei-btn-secondary:hover { background: #e2e8f0; }
 .ei-btn-primary:active { transform: translateY(1px); }
 .ei-btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
 .ei-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(40%); }

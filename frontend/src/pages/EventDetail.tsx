@@ -231,8 +231,16 @@ export default function EventDetailPage() {
             )}
           </div>
         </div>
+        {event.description && <p style={{ whiteSpace: 'pre-wrap' }}>{event.description}</p>}
+        {data.roles.length > 0 && (
+          <p className="ei-muted">
+            Vos rôles : {data.roles.map((role) => <span key={role} className="ei-badge ei-badge-muted" style={{ marginRight: 4 }}>{formatRoleLabel(role)}</span>)}
+          </p>
+        )}
+        {/* Boutons d'administration en tout bas de la carte d'en-tête (après titre,
+            date/statut, description et rôles). */}
         {canEdit && (
-          <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.8rem' }}>
+          <div className="ei-event-actions" style={{ display: 'flex', gap: '0.6rem', marginTop: '0.8rem' }}>
             {isPlatformAdmin && (
               <button className="ei-btn-secondary" onClick={() => setAdminModalOpen(true)}>
                 <ShieldCheck size={15} /> Admin
@@ -242,12 +250,6 @@ export default function EventDetailPage() {
               Éditer
             </Link>
           </div>
-        )}
-        {event.description && <p style={{ whiteSpace: 'pre-wrap' }}>{event.description}</p>}
-        {data.roles.length > 0 && (
-          <p className="ei-muted">
-            Vos rôles : {data.roles.map((role) => <span key={role} className="ei-badge ei-badge-muted" style={{ marginRight: 4 }}>{formatRoleLabel(role)}</span>)}
-          </p>
         )}
       </div>
 
