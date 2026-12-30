@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import type { AdminUser } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
+import { formatRoleLabel } from '../../i18n';
 import { Badge, ErrorBox, errorMessage, SuccessBox } from '../../ui';
 
 export default function AdminUsers() {
@@ -89,12 +90,12 @@ function UserRow({
       <td>
         {canEditRole ? (
           <select className="ei-input" style={{ maxWidth: 140 }} value={role} onChange={(e) => setRole(e.target.value)}>
-            <option value="user">user</option>
-            <option value="admin">admin</option>
-            <option value="super-admin">super-admin</option>
+            <option value="user">{formatRoleLabel('user')}</option>
+            <option value="admin">{formatRoleLabel('admin')}</option>
+            <option value="super-admin">{formatRoleLabel('super-admin')}</option>
           </select>
         ) : (
-          <Badge tone="ei-badge-muted">{target.global_role}</Badge>
+          <Badge tone="ei-badge-muted">{formatRoleLabel(target.global_role)}</Badge>
         )}
       </td>
       <td>

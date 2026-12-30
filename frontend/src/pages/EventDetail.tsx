@@ -5,6 +5,7 @@ import { CreditCard, Ticket } from 'lucide-react';
 import { api, mediaUrl } from '../api/client';
 import type { EventDetail, FormField } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { formatRoleLabel } from '../i18n';
 import {
   dateTime,
   ErrorBox,
@@ -207,7 +208,7 @@ export default function EventDetailPage() {
         {event.description && <p style={{ whiteSpace: 'pre-wrap' }}>{event.description}</p>}
         {data.roles.length > 0 && (
           <p className="ei-muted">
-            Vos rôles : {data.roles.map((role) => <span key={role} className="ei-badge ei-badge-muted" style={{ marginRight: 4 }}>{role}</span>)}
+            Vos rôles : {data.roles.map((role) => <span key={role} className="ei-badge ei-badge-muted" style={{ marginRight: 4 }}>{formatRoleLabel(role)}</span>)}
           </p>
         )}
       </div>

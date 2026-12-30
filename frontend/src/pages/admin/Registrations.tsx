@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Download, UserPlus } from 'lucide-react';
 import { api, downloadCsv } from '../../api/client';
 import type { RegistrationAdmin } from '../../api/types';
+import { formatRoleLabel } from '../../i18n';
 import { Badge, ErrorBox, errorMessage, price, RegistrationBadge, SuccessBox } from '../../ui';
 
 const ASSIGNABLE_ROLES = ['event-admin', 'attendee', 'crew', 'volunteer'];
@@ -90,7 +91,7 @@ export default function AdminRegistrations() {
                       setInviteRoles((prev) => (e.target.checked ? [...prev, role] : prev.filter((r) => r !== role)))
                     }
                   />
-                  {role}
+                  {formatRoleLabel(role)}
                 </label>
               ))}
             </div>
@@ -127,7 +128,7 @@ export default function AdminRegistrations() {
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td>{row.email ?? '—'}<div className="ei-muted">{row.display_name ?? ''}</div></td>
-                  <td>{row.roles.map((role) => <Badge key={role} tone="ei-badge-muted">{role}</Badge>)}</td>
+                  <td>{row.roles.map((role) => <Badge key={role} tone="ei-badge-muted">{formatRoleLabel(role)}</Badge>)}</td>
                   <td><RegistrationBadge status={row.status} /></td>
                   <td>{price(row.amount_due_cents)} / {price(row.amount_paid_cents)}</td>
                   <td>
@@ -178,7 +179,7 @@ function RoleActions({
     <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
       <select className="ei-input" style={{ maxWidth: 150 }} value={role} onChange={(e) => setRole(e.target.value)}>
         {ASSIGNABLE_ROLES.map((candidate) => (
-          <option key={candidate} value={candidate}>{candidate}</option>
+          <option key={candidate} value={candidate}>{formatRoleLabel(candidate)}</option>
         ))}
       </select>
       <button className="ei-btn-secondary" onClick={() => void act('add')}>+ </button>

@@ -4,15 +4,16 @@ import { api } from '../api/client';
 import type { EventList, EventOut } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { useEffect, useState } from 'react';
+import { formatRoleLabel } from '../i18n';
 import { dateTime, ErrorBox, EventStatusBadge, errorMessage } from '../ui';
 
 // Signalétique « jeu d'échecs » : priorité event-admin > crew > volunteer > attendee
 // (les rôles `invited-<statut>` sont mappés sur leur rôle de base) ; sans rôle = non inscrit.
 const EVENT_SYMBOLS: Record<string, { glyph: string; label: string }> = {
-  'event-admin': { glyph: '♚', label: "Administrateur de l'événement" },
-  crew: { glyph: '♛', label: 'Équipe organisatrice' },
-  volunteer: { glyph: '♞', label: 'Bénévole' },
-  attendee: { glyph: '♟', label: 'Participant' },
+  'event-admin': { glyph: '♚', label: formatRoleLabel('event-admin') },
+  crew: { glyph: '♛', label: formatRoleLabel('crew') },
+  volunteer: { glyph: '♞', label: formatRoleLabel('volunteer') },
+  attendee: { glyph: '♟', label: formatRoleLabel('attendee') },
 };
 const NO_ROLE_SYMBOL = { glyph: '∅', label: 'Non inscrit' };
 const ROLE_PRIORITY = ['event-admin', 'crew', 'volunteer', 'attendee'];
