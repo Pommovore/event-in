@@ -91,6 +91,7 @@ async def new_submit(
     visibility: str = Form("public"),
     tier_name: str = Form(""),
     tier_price_eur: str = Form(""),
+    max_registrations: str = Form(""),
 ) -> RedirectResponse:
     """Enregistre la proposition : publiée direct pour un admin, sinon en attente d'approbation."""
     settings = request.app.state.settings
@@ -102,6 +103,20 @@ async def new_submit(
     title = title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Le titre de l'événement est requis.")
+
+    capacity: int | None = None
+    raw_capacity = max_registrations.strip()
+    if raw_capacity:
+        try:
+            capacity = int(raw_capacity)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400, detail=f"Limite d'inscrits invalide : {raw_capacity}"
+            ) from exc
+        if capacity < 1:
+            raise HTTPException(
+                status_code=400, detail="La limite d'inscrits doit être d'au moins 1."
+            )
 
     visibility = "private" if visibility == "private" else "public"
     starts = _parse_datetime(starts_at)
@@ -118,6 +133,7 @@ async def new_submit(
         status="published" if is_admin else "pending_approval",
         created_by=user.id,
         approved_by=user.id if is_admin else None,
+        max_registrations=capacity,
     )
     session.add(event)
     await session.flush()
@@ -233,6 +249,14 @@ async def register(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     registration = await registrations_service.get_registration(session, event.id, user.id)
+
+    # Limite de places : l'inscription courante est exclue du comptage (auto-mise à jour OK).
+    if event.max_registrations is not None:
+        active = await registrations_service.active_registrations_count(
+            session, event.id, exclude_user_id=user.id
+        )
+        if active >= event.max_registrations:
+            raise HTTPException(status_code=400, detail="Cet événement est complet.")
 
     # Montant dû : celui fixé par l'invitation prime ; sinon le palier choisi ; sinon 0.
     if registration is not None and registration.amount_due_cents > 0:

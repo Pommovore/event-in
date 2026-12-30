@@ -5,13 +5,35 @@ import io
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from event_in.models.registrations import Registration
 
 # Préfixes neutralisés contre l'injection CSV (formules exécutées par les tableurs).
 _UNSAFE_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+# Statuts considérés comme « inscription active » pour la limite de places.
+ACTIVE_STATUSES = ("confirmed", "pending_payment", "pending_validation")
+
+
+async def active_registrations_count(
+    session: AsyncSession, event_id, *, exclude_user_id=None
+) -> int:
+    """Nombre d'inscriptions actives (`confirmed`/`pending_payment`/`pending_validation`).
+
+    `exclude_user_id` : exclut l'inscription courante (permet de mettre à jour sa
+    propre inscription sur un événement déjà complet).
+    """
+    conditions = [
+        Registration.event_id == event_id,
+        Registration.status.in_(ACTIVE_STATUSES),
+    ]
+    if exclude_user_id is not None:
+        conditions.append(Registration.user_id != exclude_user_id)
+    return (
+        await session.execute(select(func.count()).select_from(Registration).where(*conditions))
+    ).scalar_one()
 
 
 async def get_registration(session: AsyncSession, event_id, user_id) -> Registration | None:

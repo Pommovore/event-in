@@ -329,6 +329,9 @@ async def update_event(
         event.ends_at = body.ends_at
     if body.manual_validation_only is not None:
         event.manual_validation_only = body.manual_validation_only
+    if "max_registrations" in body.model_fields_set:
+        # `null` explicite = limite supprimée ; champ absent = inchangé.
+        event.max_registrations = body.max_registrations
 
     await session.commit()
     await session.refresh(event)

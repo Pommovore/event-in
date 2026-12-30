@@ -1,7 +1,7 @@
 """API JSON v1 — événements, inscriptions et paiement HelloAsso."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -51,6 +51,46 @@ def _active_tiers(event: Event) -> list[EventPricingTier]:
         (t for t in event.pricing_tiers if t.is_active),
         key=lambda t: (t.sort_order, t.price_cents),
     )
+
+
+async def _event_outs(
+    session: AsyncSession, events: list[Event], current_user: User | None
+) -> list[EventOut]:
+    """Sérialise des événements avec comptage des places actives et rôle d'organisateur."""
+    counts = dict(
+        (
+            await session.execute(
+                select(Registration.event_id, func.count())
+                .where(
+                    Registration.status.in_(registrations_service.ACTIVE_STATUSES),
+                    Registration.event_id.in_([event.id for event in events] or [None]),
+                )
+                .group_by(Registration.event_id)
+            )
+        ).all()
+    )
+    organized: set = set()
+    if current_user is not None and events:
+        organized = set(
+            (
+                await session.execute(
+                    select(EventUserRole.event_id).where(
+                        EventUserRole.user_id == current_user.id,
+                        EventUserRole.role == "event-admin",
+                        EventUserRole.event_id.in_([event.id for event in events]),
+                    )
+                )
+            ).scalars()
+        )
+    results = []
+    for event in events:
+        out = EventOut.model_validate(event)
+        out.active_registrations_count = counts.get(event.id, 0)
+        out.is_organized_by_me = current_user is not None and (
+            event.created_by == current_user.id or event.id in organized
+        )
+        results.append(out)
+    return results
 
 
 async def _load_visible_event(
@@ -109,8 +149,8 @@ async def list_events(
             .all()
         )
     return EventListOut(
-        public_events=[EventOut.model_validate(e) for e in public_events],
-        my_events=[EventOut.model_validate(e) for e in my_events],
+        public_events=await _event_outs(session, list(public_events), current_user),
+        my_events=await _event_outs(session, my_events, current_user),
     )
 
 
@@ -134,6 +174,7 @@ async def create_event(
         status="published" if events_service.is_platform_admin(user) else "pending_approval",
         created_by=user.id,
         approved_by=user.id if events_service.is_platform_admin(user) else None,
+        max_registrations=body.max_registrations,
     )
     session.add(event)
     await session.flush()
@@ -152,7 +193,9 @@ async def create_event(
 
     await session.commit()
     await session.refresh(event)
-    return EventOut.model_validate(event)
+    created_out = EventOut.model_validate(event)
+    created_out.is_organized_by_me = True  # l'appelant vient d'en devenir l'organisateur
+    return created_out
 
 
 @router.get("/{slug}", response_model=EventDetailOut)
@@ -170,8 +213,16 @@ async def event_detail(
         roles = await events_service.get_user_event_roles(session, user.id, event.id)
         registration = await registrations_service.get_registration(session, event.id, user.id)
 
+    event_out = EventOut.model_validate(event)
+    event_out.active_registrations_count = await registrations_service.active_registrations_count(
+        session, event.id
+    )
+    event_out.is_organized_by_me = user is not None and (
+        event.created_by == user.id or "event-admin" in roles
+    )
+
     return EventDetailOut(
-        event=EventOut.model_validate(event),
+        event=event_out,
         pricing_tiers=[PricingTierOut.model_validate(t) for t in _active_tiers(event)],
         form_schema=event.form_schema or [],
         theme_config=_sanitize_theme(dict(event.theme_config or {})),
@@ -207,6 +258,16 @@ async def register(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     registration = await registrations_service.get_registration(session, event.id, user.id)
+
+    # Limite de places : l'inscription courante est exclue du comptage (auto-mise à jour OK).
+    if event.max_registrations is not None:
+        active = await registrations_service.active_registrations_count(
+            session, event.id, exclude_user_id=user.id
+        )
+        if active >= event.max_registrations:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Cet événement est complet."
+            )
 
     # Montant dû : celui fixé par l'invitation prime ; sinon le palier choisi ; sinon 0.
     if registration is not None and registration.amount_due_cents > 0:

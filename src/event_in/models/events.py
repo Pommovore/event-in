@@ -38,6 +38,12 @@ class Event(Base):
     """Événement géré par l'application (proposé, approuvé puis publié)."""
 
     __tablename__ = "events"
+    __table_args__ = (
+        CheckConstraint(
+            "max_registrations IS NULL OR max_registrations >= 1",
+            name="ck_events_max_registrations",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
     slug: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
@@ -45,6 +51,7 @@ class Event(Base):
     description: Mapped[str | None] = mapped_column(Text)
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    max_registrations: Mapped[int | None] = mapped_column(Integer, nullable=True)
     visibility: Mapped[str] = mapped_column(
         Enum(*EVENT_VISIBILITIES, name="event_visibility"), nullable=False, default="public"
     )

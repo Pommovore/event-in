@@ -316,6 +316,7 @@ async def event_edit_info(
     starts_at: str = Form(""),
     ends_at: str = Form(""),
     manual_validation_only: str | None = Form(None),
+    max_registrations: str = Form(""),
 ) -> RedirectResponse:
     """Met à jour les informations générales de l'événement."""
     _check_csrf(request, csrf_token)
@@ -324,12 +325,27 @@ async def event_edit_info(
     if not title:
         raise HTTPException(status_code=400, detail="Le titre est requis.")
 
+    capacity: int | None = None
+    raw_capacity = max_registrations.strip()
+    if raw_capacity:
+        try:
+            capacity = int(raw_capacity)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400, detail=f"Limite d'inscrits invalide : {raw_capacity}"
+            ) from exc
+        if capacity < 1:
+            raise HTTPException(
+                status_code=400, detail="La limite d'inscrits doit être d'au moins 1."
+            )
+
     event.title = title
     event.description = description.strip() or None
     event.visibility = "private" if visibility == "private" else "public"
     event.starts_at = _parse_datetime(starts_at)
     event.ends_at = _parse_datetime(ends_at)
     event.manual_validation_only = manual_validation_only is not None
+    event.max_registrations = capacity
     await session.commit()
     return RedirectResponse(url=f"/admin/events/{event.id}/edit", status_code=303)
 

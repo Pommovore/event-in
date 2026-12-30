@@ -23,7 +23,12 @@ class PricingTierOut(BaseModel):
 
 
 class EventOut(BaseModel):
-    """Événement (contrat complet, `updated_at` inclus pour le contrôle optimiste)."""
+    """Événement (contrat complet, `updated_at` inclus pour le contrôle optimiste).
+
+    Champs calculés (renseignés par les routes, défauts neutres sinon) :
+    `active_registrations_count` (inscriptions `confirmed`/`pending_payment`/
+    `pending_validation`) et `is_organized_by_me` (créateur ou `event-admin`).
+    """
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -40,6 +45,9 @@ class EventOut(BaseModel):
     manual_validation_only: bool
     created_at: datetime
     updated_at: datetime
+    max_registrations: int | None = None
+    active_registrations_count: int = 0
+    is_organized_by_me: bool = False
 
 
 class EventListOut(BaseModel):
@@ -59,6 +67,7 @@ class EventCreateRequest(BaseModel):
     visibility: str = "public"
     tier_name: str | None = None
     tier_price_cents: int = 0
+    max_registrations: int | None = None
 
     @field_validator("title")
     @classmethod
@@ -66,6 +75,13 @@ class EventCreateRequest(BaseModel):
         value = value.strip()
         if not value:
             raise ValueError("le titre de l'événement est requis")
+        return value
+
+    @field_validator("max_registrations")
+    @classmethod
+    def _capacity_positive(cls, value: int | None) -> int | None:
+        if value is not None and value < 1:
+            raise ValueError("la limite d'inscrits doit être d'au moins 1 (vide = illimité)")
         return value
 
     @field_validator("visibility")

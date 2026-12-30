@@ -40,6 +40,13 @@
                      {% if event.manual_validation_only %}checked{% endif %} />
               Validation manuelle uniquement
             </label>
+            <label class="flex items-center gap-2 text-sm text-slate-300">
+              Limite d'inscrits
+              <input name="max_registrations" type="number" min="1" placeholder="Illimité"
+                     value="{{ event.max_registrations if event.max_registrations is not none else '' }}"
+                     class="flex-1 rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+              (vide = illimité)
+            </label>
           </div>
           <button type="submit" class="rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400">
             Enregistrer

@@ -67,7 +67,15 @@ class EventAdminPatch(BaseModel):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     manual_validation_only: bool | None = None
+    max_registrations: int | None = None
     expected_updated_at: datetime | None = None
+
+    @field_validator("max_registrations")
+    @classmethod
+    def _capacity_positive(cls, value: int | None) -> int | None:
+        if value is not None and value < 1:
+            raise ValueError("la limite d'inscrits doit être d'au moins 1 (vide = illimité)")
+        return value
 
     @field_validator("starts_at", "ends_at", "expected_updated_at")
     @classmethod
